@@ -1,8 +1,34 @@
 /* ===== Açaideira — APP no celular: iFood premium, visual noturno da marca ===== */
-/* Gaveta no computador: textos legíveis no fundo claro */
-.drawer .total{color:#1f1324!important;border-top:1px solid #eee5f1}
-.drawer .resumo-linha{color:#6b5f70!important}
-.drawer .aviso{background:#fff8e1!important;border-color:#ffe08a!important;color:#5a4300!important}
+/* Gaveta no computador: mesmo tema escuro do celular */
+body:not(.app) .drawer{background:#120a24!important;color:#f4eefa!important;border-left:1px solid #ffffff1f;font-family:Poppins,Inter,sans-serif}
+body:not(.app) .drawer .dh,body:not(.app) .drawer .df{border-color:#ffffff1f!important}
+body:not(.app) .drawer .dh h3{color:#fff;font:400 24px Anton,Impact,sans-serif;letter-spacing:.8px;text-transform:uppercase;margin:0}
+body:not(.app) .drawer .dh .x{color:#d9cce6}
+body:not(.app) .drawer .total{color:#fff!important;border-top:1px solid #ffffff1f;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:22px;letter-spacing:.5px}
+body:not(.app) .drawer .total span:last-child{color:#a8d672}
+body:not(.app) .drawer .resumo-linha{color:#b9a8cc!important}
+body:not(.app) .drawer .df .btn{border-radius:16px;font:400 19px Anton,Impact,sans-serif;letter-spacing:1px;background:linear-gradient(135deg,#c4ec8e,#a8d672 45%,#7fc24a);color:#1c1456;box-shadow:0 10px 26px #a8d6724d;display:flex;align-items:center;justify-content:center;text-decoration:none}
+body:not(.app) .drawer .df .btn.sec{background:#ffffff14;color:#fff;box-shadow:none;border:1px solid #ffffff26}
+body:not(.app) .drawer label{color:#d9cce6}
+body:not(.app) .drawer .in{border:1px solid #ffffff26;background:#ffffff0d;color:#fff}
+body:not(.app) .drawer .in:focus{border-color:#c7b3ff;background:#ffffff14}
+body:not(.app) .drawer .in::placeholder{color:#8f80a3}
+body:not(.app) .drawer select.in option{color:#1f1324}
+body:not(.app) .drawer .seg button{border:1px solid #ffffff1f;background:#ffffff0d;color:#b9a8cc}
+body:not(.app) .drawer .seg button.sel{border-color:#c7b3ff;background:linear-gradient(135deg,#5b1a6b,#3d1048);color:#fff}
+body:not(.app) .drawer .pagopt{background:#ffffff0d;border:1px solid #ffffff1f;color:#fff}
+body:not(.app) .drawer .pagopt span{color:#b9a8cc}
+body:not(.app) .drawer .pagopt.sel{border-color:#a8d672;background:#a8d67214;box-shadow:none}
+body:not(.app) .drawer .aviso{background:#ffd43b14!important;border-color:#ffd43b40!important;color:#ffe9a8!important}
+body:not(.app) .drawer .err{color:#ff8fa3}
+body:not(.app) .drawer .pix{border-color:#c7b3ff66}
+body:not(.app) .drawer .revisao{background:#ffffff0d;border-color:#ffffff1f;color:#f4eefa}
+body:not(.app) .drawer .rv-i{border-color:#ffffff1f}
+body:not(.app) .drawer .rv-i.tot b,body:not(.app) .drawer .pixval{color:#a8d672}
+body:not(.app) .drawer .rv-p,body:not(.app) .drawer .pixnome,body:not(.app) .drawer .passo2,body:not(.app) .drawer .vazio{color:#b9a8cc}
+body:not(.app) .drawer .ok h3{color:#fff}
+body:not(.app) .drawer .ok-p{color:#d9cce6}
+body:not(.app) .drawer .ok a,body:not(.app) .drawer .ok-p a{color:#a8d672}
 
 #app{display:none}
 body.app:not(.na-loja)>header.top,body.app #v-cardapio>:not(#app),body.app .wpp,body.app #ov{display:none!important}
@@ -34,7 +60,9 @@ body.app .toast.on{transform:translateX(-50%)}
 .ap-hero{position:relative;height:min(84svh,720px);min-height:560px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:0 18px 26px}
 .ap-hero .bgv{position:absolute;inset:-4% 0 0;will-change:transform}
 .ap-hero .bgv video{width:100%;height:100%;object-fit:cover;filter:saturate(1.15) contrast(1.05)}
-.ap-hero::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,#120a2499 0,#120a2400 22%,#120a2400 38%,#120a24d9 70%,#120a24 100%),radial-gradient(ellipse at 50% 120%,#3d1048cc,#0000 60%)}
+.ap-hero::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,#120a2499 0,#120a2400 20%,#120a2440 32%,#120a24c7 50%,#120a24f0 70%,#120a24 100%),radial-gradient(ellipse at 50% 120%,#3d1048cc,#0000 60%)}
+/* fundo escurecido atrás de "Não é só açaí" para o texto ler bem */
+#apHc::before{content:"";position:absolute;inset:-50px -18px -10px;z-index:-1;pointer-events:none;background:radial-gradient(ellipse 95% 65% at 35% 40%,#120a24b3,#120a2400 72%)}
 .ap-hero>*:not(.bgv):not(.ap-sel){position:relative;z-index:2}
 .ap-chip{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:999px;background:#ffffff1f;border:1px solid #ffffff2e;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);margin-bottom:14px}
 .ap-chip i{width:8px;height:8px;border-radius:50%;background:var(--v);box-shadow:0 0 0 0 #a8d672aa;animation:apPulso 1.8s infinite}

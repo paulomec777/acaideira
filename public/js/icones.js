@@ -21,7 +21,21 @@
     brilho: sv('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>'),
     som: sv('<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>'),
     lixo: sv('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
-    mudo: sv('<path d="M4 9v6h4l5 4V5L8 9z"/><path d="m16 9 5 6M21 9l-5 6"/>')
+    mudo: sv('<path d="M4 9v6h4l5 4V5L8 9z"/><path d="m16 9 5 6M21 9l-5 6"/>'),
+    relogio: sv('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+    uva: sv('<circle cx="9" cy="10" r="2.5"/><circle cx="15" cy="10" r="2.5"/><circle cx="12" cy="14.5" r="2.5"/><circle cx="9" cy="19" r="2"/><circle cx="15" cy="19" r="2"/><path d="M12 7.5V3l3 1"/>'),
+    sorvete: sv('<path d="M7.5 11 12 21l4.5-10"/><path d="M7 11a5 5 0 1 1 10 0z"/>'),
+    folha: sv('<path d="M5 19c0-9 6-14 15-14 0 9-5 15-14 15"/><path d="M5 19 13 11"/>'),
+    estrela: sv('<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>'),
+    filme: sv('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/>'),
+    pausa: sv('<path d="M9 5v14M15 5v14"/>'),
+    play: sv('<path d="M7 4v16l13-8z"/>'),
+    taca: sv('<path d="M6 3h12l-1.5 7a4.5 4.5 0 0 1-9 0z"/><path d="M12 14.5V20M8 21h8"/>'),
+    morango: sv('<path d="M12 7c4.5 0 7 2.5 6 6.5-1 4-4 7.5-6 7.5s-5-3.5-6-7.5C5 9.5 7.5 7 12 7z"/><path d="M9 4.5 12 7l3-2.5M12 7V3"/>'),
+    bala: sv('<rect x="7" y="8" width="10" height="8" rx="4"/><path d="M7 12 3 9v6zM17 12l4-3v6z"/>'),
+    celular: sv('<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18h2"/>'),
+    insta: sv('<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>'),
+    whats: sv('<path d="M3.5 20.5 5 16a8.5 8.5 0 1 1 3 3z"/><path d="M9 8.5c0 3.5 3 6.5 6.5 6.5l1-1.6-2-1-1 .9a5 5 0 0 1-2.3-2.3l.9-1-1-2z"/>')
   };
   document.querySelectorAll('.i-sl[data-i]').forEach(el => { el.outerHTML = window.ICO[el.dataset.i] || ''; });
 })();

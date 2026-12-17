@@ -187,7 +187,7 @@ footer{text-align:center;color:var(--cinza);font-size:13px;padding:24px}
 @media(max-width:560px){.pronto{width:calc(50% - 8px);flex-basis:calc(50% - 8px)}}
 .pronto .imgbox{position:relative;aspect-ratio:4/5;overflow:hidden;background:#2a1530}
 .pronto .bgblur{position:absolute;inset:-20px;background-size:cover;background-position:center;filter:blur(18px) brightness(.85) saturate(1.2)}
-.pronto .imgbox img{position:relative;display:block;width:100%;height:100%;object-fit:contain;object-position:center;transition:transform .5s}
+.pronto .imgbox img{position:relative;display:block;width:100%;height:100%;object-fit:cover;object-position:center;transition:transform .5s}
 .pronto:hover .imgbox img{transform:scale(1.04)}
 
 .cat-tit{flex:0 0 100%;font-size:22px;margin:14px 0 2px;color:var(--roxo);text-align:center}
@@ -573,8 +573,17 @@ body{background:radial-gradient(1200px 600px at 85% 0%,#3a1560 0,transparent 60%
 .aviso{background:#ffd43b14!important;border-color:#ffd43b44!important;color:#ffe9a8!important}
 footer{color:var(--txt2)!important;border-top:1px solid var(--linha)}
 footer b{color:#fff}
-/* sacola / gaveta continua clara para leitura */
-.drawer{color:var(--texto)}
+/* rodapé organizado: endereço e contatos clicáveis */
+footer{display:grid;gap:18px;justify-items:center;padding:36px 24px 28px}
+footer .rp-marca b{display:block;font:400 26px/1 Anton,Impact,sans-serif;letter-spacing:.6px;text-transform:uppercase}
+footer .rp-marca span{display:block;margin-top:6px;font-size:13.5px}
+footer .rp-cont{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+footer .rp-cont a{display:flex;align-items:center;gap:10px;text-align:left;padding:12px 16px;border-radius:16px;background:var(--vidro);border:1px solid var(--linha);color:#fff;text-decoration:none;font-weight:600;font-size:14px;transition:border-color .2s,background .2s}
+footer .rp-cont a:hover{border-color:var(--lil);background:var(--vidro2)}
+footer .rp-cont a small{display:block;font-weight:500;font-size:12px;color:var(--txt2)}
+footer .rp-cont .i-ic{width:22px;height:22px;margin:0;color:#a8d672}
+footer .rp-loja .area-loja{margin:0 8px}
+footer .rp-loja .i-ic{margin-right:.3em}
 /* ingredientes flutuando no fundo do Monte do seu jeito */
 .flutua{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
 .flutua img{position:absolute;opacity:.22;filter:blur(1.5px) drop-shadow(0 10px 20px #000a);animation:boia 9s ease-in-out infinite}
@@ -749,8 +758,8 @@ select.al-chip{appearance:auto;color:#fff;background:#2a1846}
 @media(prefers-reduced-motion:reduce){.sw-word.troca,.sw-img.troca{animation:none;transition:none}}
 @media(max-width:700px){.so-pc{display:none!important}}
 </style>
-<link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="efeitos/topo.css">
+<link rel="stylesheet" href="css/app.css?v=20261217">
+<link rel="stylesheet" href="efeitos/topo.css?v=20261217">
 <script>if(matchMedia('(min-width:701px)').matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&scrollY<40&&location.hash.length<2){document.documentElement.classList.add('ac-abrindo');setTimeout(function(){document.documentElement.classList.remove('ac-abrindo')},4000)}</script>
 <link rel="preload" as="image" href="img/copo-acai.webp">
 </head>
@@ -765,7 +774,7 @@ select.al-chip{appearance:auto;color:#fff;background:#2a1846}
     <a href="#cardapio" data-v="cardapio" class="on">Cardápio</a>
     
   </nav>
-  <button class="cartbtn" id="abrirCarrinho">🛒 Sacola<span class="badge" id="badge">0</span></button>
+  <button class="cartbtn" id="abrirCarrinho"><span class="i-sl" data-i="sacola"></span>Sacola<span class="badge" id="badge">0</span></button>
 </header>
 
 <!-- CARDÁPIO -->
@@ -802,7 +811,7 @@ select.al-chip{appearance:auto;color:#fff;background:#2a1846}
     </div>
   </div>
   <div class="tick "><div class="tk"><span>#MONTEDOSEUJEITO</span><i>✦</i><span>#MONTEDOSEUJEITO</span><i>✦</i><span>#MONTEDOSEUJEITO</span><i>✦</i></div><div class="tk" aria-hidden="true"><span>#MONTEDOSEUJEITO</span><i>✦</i><span>#MONTEDOSEUJEITO</span><i>✦</i><span>#MONTEDOSEUJEITO</span><i>✦</i></div></div>
-  <div class="selos"><div>🧊 Feito na hora</div><div>🍇 14 sabores de açaí</div><div>✨ +30 complementos</div><div>🍦 14 sabores de sorvete</div><div>🌿 Açaí do Pará</div><div>📍 Novo Gama • GO</div></div>
+  <div class="selos"><div><span class="i-sl" data-i="relogio"></span>Feito na hora</div><div><span class="i-sl" data-i="uva"></span>14 sabores de açaí</div><div><span class="i-sl" data-i="brilho"></span>+30 complementos</div><div><span class="i-sl" data-i="sorvete"></span>14 sabores de sorvete</div><div><span class="i-sl" data-i="folha"></span>Açaí do Pará</div><div><span class="i-sl" data-i="pin"></span>Novo Gama • GO</div></div>
   <section class="sabwave" id="sabores" aria-label="Nossos sabores">
     <div class="sw-sticky">
       <div class="sw-top"><span class="sw-kick">OS SABORES DA CASA</span><span class="sw-cont"><b id="sw-n">01</b> / <span id="sw-t">06</span></span></div>
@@ -816,14 +825,14 @@ select.al-chip{appearance:auto;color:#fff;background:#2a1846}
   </section>
 
   <section class="cine reveal" id="propaganda">
-    <h2>Veja a taça se montar 🎬</h2>
+    <h2>Veja a taça se montar <span class="i-sl" data-i="filme"></span></h2>
     <p class="sub">Açaí, creme de Ninho, morangos, balinhas e Nutella caindo na taça — do jeitinho que chega na sua mesa.</p>
     <div class="tela">
       <video id="vidProp" src="video/propaganda.mp4" poster="video/poster.jpg" autoplay muted loop playsinline preload="auto"></video>
-      <div class="ctl"><button id="btnPlay" type="button">⏸ Pausar</button></div>
+      <div class="ctl"><button id="btnPlay" type="button"><span class="i-sl" data-i="pausa"></span>Pausar</button></div>
     </div>
     <div class="passos"><span>1 · Açaí</span><span>2 · Creme de Ninho</span><span>3 · Morangos</span><span>4 · Balinhas</span><span>5 · Nutella</span></div>
-    <button class="cta2" type="button" onclick="addPronto(PRONTOS.findIndex(x=>x.img==='fini'));abrir()">Quero o Santo Especial 💜</button>
+    <button class="cta2" type="button" onclick="addPronto(PRONTOS.findIndex(x=>x.img==='fini'));abrir()">Quero o Santo Especial <span class="i-sl" data-i="coracao"></span></button>
   </section>
   <div class="wrap">
     <h2 class="sec-title reveal">DIRETO DA VITRINE</h2>
@@ -838,7 +847,7 @@ select.al-chip{appearance:auto;color:#fff;background:#2a1846}
     <div class="prontos" id="prontos"></div>
 
     <div class="dlv reveal"><div><h2>DELIVERY OU RETIRADA?</h2><p>Peça sua Açaideira aqui. Tem sempre uma Açaideira perto de você — Boa Vista 2, ao lado do Camp+.</p></div>
-      <div class="dlv-b"><button class="cta" onclick="document.getElementById('montar').scrollIntoView({behavior:'smooth'})">🛵 QUERO DELIVERY</button><button class="cta ghost" onclick="document.getElementById('montar').scrollIntoView({behavior:'smooth'})">🏪 VOU RETIRAR</button></div></div>
+      <div class="dlv-b"><button class="cta" onclick="document.getElementById('montar').scrollIntoView({behavior:'smooth'})"><span class="i-sl" data-i="moto"></span>QUERO DELIVERY</button><button class="cta ghost" onclick="document.getElementById('montar').scrollIntoView({behavior:'smooth'})"><span class="i-sl" data-i="loja"></span>VOU RETIRAR</button></div></div>
   </div>
   <div class="tick lil"><div class="tk"><span>PEÇA PELO SITE</span><i>✦</i><span>DELIVERY</span><i>✦</i><span>RETIRADA SEM FILA</span><i>✦</i><span>PEÇA PELO SITE</span><i>✦</i><span>DELIVERY</span><i>✦</i><span>RETIRADA SEM FILA</span><i>✦</i><span>PEÇA PELO SITE</span><i>✦</i><span>DELIVERY</span><i>✦</i><span>RETIRADA SEM FILA</span><i>✦</i></div><div class="tk" aria-hidden="true"><span>PEÇA PELO SITE</span><i>✦</i><span>DELIVERY</span><i>✦</i><span>RETIRADA SEM FILA</span><i>✦</i><span>PEÇA PELO SITE</span><i>✦</i><span>DELIVERY</span><i>✦</i><span>RETIRADA SEM FILA</span><i>✦</i><span>PEÇA PELO SITE</span><i>✦</i><span>DELIVERY</span><i>✦</i><span>RETIRADA SEM FILA</span><i>✦</i></div></div>
   <div class="wrap">
@@ -850,7 +859,7 @@ select.al-chip{appearance:auto;color:#fff;background:#2a1846}
         <div class="step"><h3><span class="n">1</span>Tamanho</h3><div class="opts" id="o-tam"></div></div>
         <div class="step"><h3><span class="n">2</span>Sabor do açaí</h3><small>Escolha 1 sabor • conforme disponibilidade do dia</small><div class="opts" id="o-base"></div></div>
         <div class="step"><h3><span class="n">3</span>Recheio no meio do copo</h3><small id="meio-txt">Escolha até 2 para a camada do meio. Qualquer acompanhamento pode ir no meio, pagando o valor dele — ou marque "Sem recheio"</small><div class="opts" id="o-meio"></div></div>
-        <div class="step"><h3><span class="n">4</span>Complementos</h3><small id="lim-txt"></small><div class="subgrupo">🍬 Linha Fini</div><div class="opts" id="o-fini"></div><div class="subgrupo">🍓 Frutas frescas</div><div class="opts" id="o-frut"></div><div class="subgrupo">✨ Outros complementos</div><div class="opts" id="o-comp"></div></div>
+        <div class="step"><h3><span class="n">4</span>Complementos</h3><small id="lim-txt"></small><div class="subgrupo"><span class="i-sl" data-i="bala"></span>Linha Fini</div><div class="opts" id="o-fini"></div><div class="subgrupo"><span class="i-sl" data-i="morango"></span>Frutas frescas</div><div class="opts" id="o-frut"></div><div class="subgrupo"><span class="i-sl" data-i="brilho"></span>Outros complementos</div><div class="opts" id="o-comp"></div></div>
         <div class="step"><h3><span class="n">5</span>Cremes especiais e extras</h3><small>Cobrados à parte</small><div class="opts" id="o-prem"></div></div>
         <div class="step" style="margin-bottom:0"><h3><span class="n">6</span>Cobertura</h3><div class="opts" id="o-cob"></div></div>
       </div>
@@ -869,15 +878,23 @@ select.al-chip{appearance:auto;color:#fff;background:#2a1846}
     <h2 class="sec-title" style="margin-top:40px">SOBRE A AÇAIDEIRA</h2>
     <div class="grid" style="grid-template-columns:1fr 1fr">
       <div class="card"><p>A Açaideira nasceu para proporcionar momentos deliciosos, reunindo sabor, qualidade e variedade. Aqui você é o protagonista da sua sobremesa: escolhe o sabor, combina os complementos e monta do seu jeito.</p>
-        <div class="info" style="justify-content:flex-start;margin-top:14px"><div style="background:var(--lilas)">🟣 14 açaís</div><div style="background:var(--lilas)">🍦 14 sorvetes</div><div style="background:var(--lilas)">✨ +30 complementos</div><div style="background:var(--lilas)">🍷 Taças gourmet</div><div style="background:var(--lilas)">🍦 Cascões</div></div></div>
-      <div class="card"><h3 style="margin-bottom:8px">📍 Onde estamos</h3><p>Avenida Lago Azul, Boa Vista 2, Quadra 1, Lote 4, Loja 4 — ao lado do Camp+ (Camp Mais) — Novo Gama, GO.</p>
-        <p style="margin-top:8px">📱 WhatsApp: (61) 98202-2436<br>📸 Instagram: <a href="https://instagram.com/acaideira.sorvete.acai" style="color:var(--uva)">@acaideira.sorvete.acai</a><br>🛵 Também estamos no <a href="https://www.ifood.com.br/delivery/novo-gama-go/acaideira-sorvete--acai-novo-gama/d010c074-464f-4fca-8173-6e5f52e68ce3" style="color:var(--uva)">iFood</a></p></div>
+        <div class="info" style="justify-content:flex-start;margin-top:14px"><div style="background:var(--lilas)"><span class="i-sl" data-i="uva"></span>14 açaís</div><div style="background:var(--lilas)"><span class="i-sl" data-i="sorvete"></span>14 sorvetes</div><div style="background:var(--lilas)"><span class="i-sl" data-i="brilho"></span>+30 complementos</div><div style="background:var(--lilas)"><span class="i-sl" data-i="taca"></span>Taças gourmet</div><div style="background:var(--lilas)"><span class="i-sl" data-i="sorvete"></span>Cascões</div></div></div>
+      <div class="card"><h3 style="margin-bottom:8px"><span class="i-sl" data-i="pin"></span>Onde estamos</h3><p>Avenida Lago Azul, Boa Vista 2, Quadra 1, Lote 4, Loja 4 — ao lado do Camp+ (Camp Mais) — Novo Gama, GO.</p>
+        <p style="margin-top:8px"><span class="i-sl" data-i="whats"></span>WhatsApp: (61) 98202-2436<br><span class="i-sl" data-i="insta"></span>Instagram: <a href="https://instagram.com/acaideira.sorvete.acai" style="color:var(--uva)">@acaideira.sorvete.acai</a><br><span class="i-sl" data-i="moto"></span>Também estamos no <a href="https://www.ifood.com.br/delivery/novo-gama-go/acaideira-sorvete--acai-novo-gama/d010c074-464f-4fca-8173-6e5f52e68ce3" style="color:var(--uva)">iFood</a></p></div>
     </div>
-    <div class="aviso" style="margin-top:18px">⚠️ <b>Alérgenos:</b> alguns produtos podem conter leite, derivados, amendoim, castanhas, soja e glúten, e pode haver contato cruzado na montagem. Se você tem alergia ou restrição, fale com a gente antes de pedir.</div>
+    <div class="aviso" style="margin-top:18px"><span class="i-sl" data-i="alerta"></span><b>Alérgenos:</b> alguns produtos podem conter leite, derivados, amendoim, castanhas, soja e glúten, e pode haver contato cruzado na montagem. Se você tem alergia ou restrição, fale com a gente antes de pedir.</div>
   </div>
   <div class="tick "><div class="tk"><span>#MONTEDOSEUJEITO</span><i>✦</i><span>#MONTEDOSEUJEITO</span><i>✦</i><span>#MONTEDOSEUJEITO</span><i>✦</i></div><div class="tk" aria-hidden="true"><span>#MONTEDOSEUJEITO</span><i>✦</i><span>#MONTEDOSEUJEITO</span><i>✦</i><span>#MONTEDOSEUJEITO</span><i>✦</i></div></div>
   <div class="marquee"><div class="trilho"><img src="img/g1.jpg" alt=""><img src="img/g2.jpg" alt=""><img src="img/g3.jpg" alt=""><img src="img/g4.jpg" alt=""><img src="img/g5.jpg" alt=""><img src="img/g6.jpg" alt=""><img src="img/g7.jpg" alt=""><img src="img/g8.jpg" alt=""><img src="img/g1.jpg" alt=""><img src="img/g2.jpg" alt=""><img src="img/g3.jpg" alt=""><img src="img/g4.jpg" alt=""><img src="img/g5.jpg" alt=""><img src="img/g6.jpg" alt=""><img src="img/g7.jpg" alt=""><img src="img/g8.jpg" alt=""></div></div>
-  <footer><b>Açaideira Sorvete & Açaí</b> — Seu momento mais gostoso começa aqui! 💜<br>Av. Lago Azul, Boa Vista 2, Qd 1, Lt 4, Loja 4 • (61) 98202-2436 • @acaideira.sorvete.acai<br><a href="#painel" class="area-loja">🔒 Área da loja</a> <a href="celular.html" class="area-loja so-pc">📱 Prévia no iPhone</a></footer>
+  <footer>
+    <div class="rp-marca"><b>Açaideira Sorvete &amp; Açaí</b><span>Seu momento mais gostoso começa aqui!</span></div>
+    <div class="rp-cont">
+      <a href="https://www.google.com/maps/search/?api=1&amp;query=Av.%20Lago%20Azul%2C%20Boa%20Vista%202%2C%20Novo%20Gama%20-%20GO%2C%20A%C3%A7aideira" target="_blank" rel="noopener"><span class="i-sl" data-i="pin"></span><span>Av. Lago Azul, Boa Vista 2, Qd 1, Lt 4, Loja 4<small>Novo Gama-GO · ao lado do Camp+</small></span></a>
+      <a href="https://wa.me/5561982022436" target="_blank" rel="noopener"><span class="i-sl" data-i="whats"></span><span>(61) 98202-2436<small>WhatsApp</small></span></a>
+      <a href="https://instagram.com/acaideira.sorvete.acai" target="_blank" rel="noopener"><span class="i-sl" data-i="insta"></span><span>@acaideira.sorvete.acai<small>Instagram</small></span></a>
+    </div>
+    <div class="rp-loja"><a href="#painel" class="area-loja"><span class="i-sl" data-i="cadeado"></span>Área da loja</a> <a href="celular.html" class="area-loja so-pc"><span class="i-sl" data-i="celular"></span>Prévia no iPhone</a></div>
+  </footer>
 </section>
 
 <!-- PAINEL -->
@@ -964,9 +981,9 @@ select.al-chip{appearance:auto;color:#fff;background:#2a1846}
   <div class="df" id="dFoot"></div>
 </aside>
 <div class="toast" id="toast"></div>
-<a class="wpp" href="https://wa.me/5561982022436" title="WhatsApp (61) 98202-2436">💬</a>
+<a class="wpp" href="https://wa.me/5561982022436" title="WhatsApp (61) 98202-2436" aria-label="Falar no WhatsApp"><svg viewBox="0 0 24 24" width="30" height="30" fill="#fff" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg></a>
 
-<script src="js/icones.js"></script>
+<script src="js/icones.js?v=20261217"></script>
 <script src="js/qrcode.js"></script>
 <script src="js/catalogo.js"></script>
 <script>
@@ -1160,7 +1177,7 @@ function mudaQtd(d){qtd=Math.max(1,qtd+d);render()}
 const $=id=>document.getElementById(id);
 const o_fini=$('o-fini'),o_meio=$('o-meio'),o_tam=$('o-tam'),o_base=$('o-base'),o_comp=$('o-comp'),o_prem=$('o-prem'),o_cob=$('o-cob'),resumo=$('resumo'),qtdEl=$('qtd'),totMontar=$('totMontar'),copoSvg=$('copoSvg');
 
-function renderProntos(){let html='',cat='';PRONTOS.forEach((p,i)=>{if(p.cat!==cat){cat=p.cat;html+=`<h3 class="cat-tit">${cat==='Açaí Prêmio'?'⭐ ':''}${cat}</h3>`}
+function renderProntos(){let html='',cat='';PRONTOS.forEach((p,i)=>{if(p.cat!==cat){cat=p.cat;html+=`<h3 class="cat-tit">${cat==='Açaí Prêmio'?ICO.estrela:''}${cat}</h3>`}
  const t=p.tam[selTam[i]];
  html+=`<div class="pronto reveal vis"><div class="imgbox">${p.tag?`<span class="tag tag-img">${p.tag}</span>`:''}<div class="bgblur" style="background-image:url(img/${p.img}.jpg)"></div><img src="img/${p.img}.jpg" alt="${p.nome}" loading="lazy"></div><div class="bd"><h3>${p.nome}</h3><p>${p.desc}</p><div class="tams">${p.tam.map((x,k)=>`<button class="${k===selTam[i]?'sel':''}" onclick="selTam[${i}]=${k};renderProntos()">${x[0]}</button>`).join('')}</div><div class="rod"><b>${brl(t[1])}</b><button class="add" onclick="addPronto(${i})">Adicionar</button></div></div></div>`});
  $('prontos').innerHTML=html}
@@ -1176,10 +1193,12 @@ function atualiza(){$('badge').textContent=sacola.reduce((s,i)=>s+i.qtd,0)}
 function abrir(){ $('ov').classList.add('on');$('drawer').classList.add('on');telaSacola()}
 function fechar(){ $('ov').classList.remove('on');$('drawer').classList.remove('on')}
 $('abrirCarrinho').onclick=abrir;$('fechar').onclick=fechar;$('ov').onclick=fechar;
+function fotoSacola(it){const r=it.ref||{};if(r.tipo==='pronto'&&PRONTOS[r.i])return`img/${PRONTOS[r.i].img}.jpg`;if(r.tipo==='montar'&&r.base)return`img/sab/${r.base}.jpg`;return'img/logo.png'}
+function qtdSacola(i,d){const it=sacola[i];if(!it)return;it.qtd+=d;if(it.qtd<=0)sacola.splice(i,1);atualiza();telaSacola()}
 function telaSacola(){
   $('dTitulo').textContent='Sua sacola';
-  if(!sacola.length){$('dBody').innerHTML='<div class="vazio"><div style="font-size:48px">${ICO.copo}</div>Sua sacola está vazia.<br>Que tal montar um açaí?</div>';$('dFoot').innerHTML='';return}
-  $('dBody').innerHTML=sacola.map((it,i)=>`<div class="item"><div><b>${it.qtd}× ${it.nome}</b><small>${it.det}</small><button class="rm" onclick="sacola.splice(${i},1);atualiza();telaSacola()">Remover</button></div><b>${brl(it.preco*it.qtd)}</b></div>`).join('');
+  if(!sacola.length){$('dBody').innerHTML=`<div class="vazio"><div style="font-size:48px">${ICO.copo}</div>Sua sacola está vazia.<br>Que tal montar um açaí?</div>`;$('dFoot').innerHTML='';return}
+  $('dBody').innerHTML=sacola.map((it,i)=>`<div class="ap-sc-it"><div class="im"><img src="${fotoSacola(it)}" alt=""></div><div class="tx"><b>${it.nome}</b><small>${it.det||''}</small><span class="pr">${brl(it.preco*it.qtd)}</span></div><div class="ap-qt"><button onclick="qtdSacola(${i},-1)" aria-label="${it.qtd>1?'Diminuir':'Remover'}">${it.qtd>1?'−':ICO.lixo}</button><b>${it.qtd}</b><button onclick="qtdSacola(${i},1)" aria-label="Aumentar">+</button></div></div>`).join('');
   $('dFoot').innerHTML=`<div class="total"><span>Subtotal</span><span>${brl(sub())}</span></div><button class="btn" onclick="telaCheckout()">Continuar</button>`;
 }
 function telaCheckout(){
@@ -1400,7 +1419,7 @@ render();renderPainel();rota();
 (function(){if(!('IntersectionObserver' in window))return;const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(e.isIntersecting)v.play().catch(()=>{});else v.pause()}),{threshold:.2});document.querySelectorAll('.vcard video').forEach(v=>io.observe(v));})();
 
 (function(){const v=document.getElementById('vidProp'),pl=document.getElementById('btnPlay');if(!v)return;
- pl.onclick=()=>{if(v.paused){v.play().catch(()=>{});pl.textContent='⏸ Pausar'}else{v.pause();pl.textContent='▶ Reproduzir'}};
+ pl.onclick=()=>{if(v.paused){v.play().catch(()=>{});pl.innerHTML=ICO.pausa+'Pausar'}else{v.pause();pl.innerHTML=ICO.play+'Reproduzir'}};
  if('IntersectionObserver' in window){new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){v.play().catch(()=>{})}else{v.pause()}}),{threshold:.25}).observe(v)}})();
 
 // slideshow + reveal
