@@ -23,7 +23,27 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
 const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1); // o Railway fica na frente: assim o IP do cliente é o verdadeiro
+// Cabeçalhos de segurança básicos (sem CSP por enquanto, porque o site usa scripts na própria página)
+app.use((_q, r, next) => {
+  r.setHeader('X-Content-Type-Options', 'nosniff');
+  r.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  r.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  r.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  r.setHeader('Strict-Transport-Security', 'max-age=15552000');
+  next();
+});
 app.use(express.json({ limit: '100kb' }));
+
+// Limite contra pedidos falsos: no máximo 5 pedidos a cada 10 minutos por aparelho/rede
+const LIMITE_PEDIDOS = 5, JANELA_MS = 10 * 60000, tentativas = new Map();
+function limitePedidos(req, res, next) {
+  const agora = Date.now(), ip = req.ip || 'sem-ip';
+  const lista = (tentativas.get(ip) || []).filter(t => agora - t < JANELA_MS);
+  if (lista.length >= LIMITE_PEDIDOS) return res.status(429).json({ erro: 'Muitos pedidos em pouco tempo. Espere alguns minutos ou chame a loja no WhatsApp.' });
+  lista.push(agora); tentativas.set(ip, lista); next();
+}
+setInterval(() => { const agora = Date.now(); for (const [ip, l] of tentativas) if (!l.some(t => agora - t < JANELA_MS)) tentativas.delete(ip); }, JANELA_MS).unref();
 
 // ---------- utilidades ----------
 const TZ = 'America/Sao_Paulo';
@@ -86,7 +106,7 @@ app.get('/api/config', async (_req, res) => {
 });
 
 const PAGAMENTOS = ['pix_online', 'cartao_online', 'pix_entrega', 'cartao_entrega', 'dinheiro'];
-app.post('/api/pedidos', async (req, res) => {
+app.post('/api/pedidos', limitePedidos, async (req, res) => {
   try {
     const b = req.body || {};
     const { cfg, bairros, esgotados } = await lerConfig();
@@ -209,6 +229,15 @@ setInterval(async () => {
 }, 60000);
 
 // ---------- site ----------
+// A página inicial leva o endereço do site nas etiquetas de prévia (WhatsApp, Google), que precisam de endereço completo
+const fs = require('fs');
+const htmlInicial = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+function paginaInicial(req, res) {
+  const base = (PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.type('html').send(htmlInicial.split('__URL_SITE__').join(base));
+}
+app.get(['/', '/index.html'], paginaInicial);
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h', setHeaders: (r, f) => { if (f.endsWith('.html')) r.setHeader('Cache-Control', 'no-cache'); } }));
 app.get('/health', (_q, r) => r.send('ok'));
 app.listen(PORT, () => console.log(`Açaideira no ar na porta ${PORT}`));

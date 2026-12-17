@@ -31,6 +31,8 @@
     if (!API.aberto) {
       const e = $id('f-err'); e.textContent = 'A loja está fechada agora. Você pode montar seu pedido, mas só consegue enviar no horário de funcionamento.'; e.style.display = 'block';
     }
+    // No modo online este botão já envia o pedido, então o nome diz isso
+    const bt = document.querySelector('#dFoot .btn.verde'); if (bt) bt.textContent = 'Enviar pedido';
   };
   function codigoPagamento() {
     if (ck.pag === 'pix') return 'pix_online';
@@ -42,7 +44,7 @@
     salvaCampos();
     const err = $id('f-err'), tel = (ck.tel || '').replace(/\D/g, '');
     const falta = [!ck.nome && 'seu nome', tel.length < 10 && 'um WhatsApp válido com DDD', ck.modo === 'entrega' && !ck.bairro && 'o bairro', ck.modo === 'entrega' && !ck.rua && 'rua e número'].filter(Boolean);
-    if (falta.length) { err.textContent = 'Falta preencher: ' + falta.join(', ') + '.'; err.style.display = 'block'; return; }
+    if (falta.length) { err.textContent = 'Falta preencher: ' + falta.join(', ') + '.'; err.style.display = 'block'; err.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     const btn = document.querySelector('#dFoot .btn.verde'); if (btn) { btn.disabled = true; btn.textContent = 'Enviando…'; }
     try { localStorage.setItem('acaideira_cliente', JSON.stringify({ nome: ck.nome, tel: ck.tel, bairro: ck.bairro, rua: ck.rua, ref: ck.ref })); } catch (e) {}
     let r, j;
@@ -53,7 +55,7 @@
         itens: sacola.map(i => ({ qtd: i.qtd, nome: i.nome, det: i.det, ref: i.ref })) }) });
       j = await r.json();
     } catch (e) { j = { erro: 'Sem conexão. Tente de novo.' }; }
-    if (!r || !r.ok) { err.textContent = j.erro || 'Não foi possível enviar.'; err.style.display = 'block'; if (btn) { btn.disabled = false; btn.textContent = 'Revisar pedido'; } return; }
+    if (!r || !r.ok) { err.textContent = j.erro || 'Não foi possível enviar.'; err.style.display = 'block'; err.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (btn) { btn.disabled = false; btn.textContent = 'Enviar pedido'; } return; }
     try { const l = JSON.parse(localStorage.getItem('acaideira_meus') || '[]'); l.unshift({ t: j.token, c: j.codigo, d: Date.now() }); localStorage.setItem('acaideira_meus', JSON.stringify(l.slice(0, 10))); } catch (e) {}
     const resumoSacola = sacola.map(i => `${i.qtd}× ${i.nome}`).join(', ');
     sacola = []; atualiza();

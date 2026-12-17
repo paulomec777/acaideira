@@ -4,6 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Açaideira — Peça seu açaí</title>
+<meta name="description" content="Açaideira Sorvete &amp; Açaí no Boa Vista 2, Novo Gama-GO. Monte seu açaí com 14 sabores e mais de 30 complementos. Peça pelo site e receba em casa ou retire sem fila.">
+<meta name="theme-color" content="#1a0b2e">
+<link rel="icon" type="image/png" href="img/favicon-48.png">
+<link rel="apple-touch-icon" href="img/icone-180.png">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="Açaideira Sorvete &amp; Açaí">
+<meta property="og:title" content="Açaideira — Peça seu açaí">
+<meta property="og:description" content="Monte seu açaí do seu jeito: 14 sabores, mais de 30 complementos, entrega ou retirada sem fila no Boa Vista 2, Novo Gama-GO.">
+<meta property="og:url" content="__URL_SITE__/">
+<meta property="og:image" content="__URL_SITE__/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/anton-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -828,7 +842,7 @@ select.al-chip{appearance:auto;color:#fff;background:#2a1846}
     <h2>Veja a taça se montar <span class="i-sl" data-i="filme"></span></h2>
     <p class="sub">Açaí, creme de Ninho, morangos, balinhas e Nutella caindo na taça — do jeitinho que chega na sua mesa.</p>
     <div class="tela">
-      <video id="vidProp" src="video/propaganda.mp4" poster="video/poster.jpg" autoplay muted loop playsinline preload="auto"></video>
+      <video id="vidProp" src="video/propaganda.mp4" poster="video/poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
       <div class="ctl"><button id="btnPlay" type="button"><span class="i-sl" data-i="pausa"></span>Pausar</button></div>
     </div>
     <div class="passos"><span>1 · Açaí</span><span>2 · Creme de Ninho</span><span>3 · Morangos</span><span>4 · Balinhas</span><span>5 · Nutella</span></div>
@@ -1005,6 +1019,9 @@ const BAIRROS=[{n:'Boa Vista 2',t:3},{n:'Boa Vista 1',t:4},{n:'Centro (Novo Gama
 
 const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 let sel={tam:'500',base:null,meio:[],comps:[],prem:[],cob:'condensado'},qtd=1,sacola=[],pedidos=[],num=1040,som=true;
+// A sacola fica guardada no aparelho por 6 horas (se o cliente recarregar a página ou voltar do WhatsApp, não perde o que montou)
+try{const g=JSON.parse(localStorage.getItem('acaideira_sacola')||'null');if(g&&Array.isArray(g.itens)&&Date.now()-g.d<6*3600e3)sacola=g.itens}catch(e){}
+window.addEventListener('load',()=>{if(sacola.length)try{atualiza()}catch(e){}});
 let ck={modo:'entrega',bairro:'',pag:'pix',local:'cartao'};
 
 function opt(el,list,isSel,onClick,extra){
@@ -1189,7 +1206,7 @@ $('addMontar').onclick=()=>{if(!sel.base){toast('Escolha o sabor do açaí prime
 // ====== SACOLA / CHECKOUT ======
 const sub=()=>sacola.reduce((s,i)=>s+i.preco*i.qtd,0);
 const taxa=()=>ck.modo==='entrega'?(BAIRROS.find(b=>b.n===ck.bairro)?.t||0):0;
-function atualiza(){$('badge').textContent=sacola.reduce((s,i)=>s+i.qtd,0)}
+function atualiza(){$('badge').textContent=sacola.reduce((s,i)=>s+i.qtd,0);try{localStorage.setItem('acaideira_sacola',JSON.stringify({d:Date.now(),itens:sacola}))}catch(e){}}
 function abrir(){ $('ov').classList.add('on');$('drawer').classList.add('on');telaSacola()}
 function fechar(){ $('ov').classList.remove('on');$('drawer').classList.remove('on')}
 $('abrirCarrinho').onclick=abrir;$('fechar').onclick=fechar;$('ov').onclick=fechar;
@@ -1207,12 +1224,12 @@ function telaCheckout(){
   if(ck.pag==='cartao')ck.pag='mp';
   $('dBody').innerHTML=`
    <div class="seg"><button data-m="entrega" class="${ent?'sel':''}">${ICO.moto}Entrega</button><button data-m="retirada" class="${!ent?'sel':''}">${ICO.loja}Retirar na loja</button></div>
-   <label>Seu nome</label><input class="in" id="f-nome" placeholder="Ex.: Maria" autocomplete="name">
-   <label>Seu WhatsApp</label><input class="in" id="f-tel" placeholder="(61) 90000-0000" inputmode="tel" autocomplete="tel">
+   <label for="f-nome">Seu nome</label><input class="in" id="f-nome" placeholder="Ex.: Maria" autocomplete="name">
+   <label for="f-tel">Seu WhatsApp</label><input class="in" id="f-tel" placeholder="(61) 90000-0000" inputmode="tel" autocomplete="tel">
    <div id="f-end" style="display:${ent?'block':'none'}">
-     <label>Bairro</label><select class="in" id="f-bairro"><option value="">Selecione…</option>${BAIRROS.map(b=>`<option ${ck.bairro===b.n?'selected':''}>${b.n}</option>`).join('')}</select>
-     <label>Rua e número</label><input class="in" id="f-rua" placeholder="Ex.: Quadra 10, Lote 5, Casa 2" autocomplete="street-address">
-     <label>Ponto de referência (opcional)</label><input class="in" id="f-ref" placeholder="Ex.: perto da padaria">
+     <label for="f-bairro">Bairro</label><select class="in" id="f-bairro"><option value="">Selecione…</option>${BAIRROS.map(b=>`<option ${ck.bairro===b.n?'selected':''}>${b.n}</option>`).join('')}</select>
+     <label for="f-rua">Rua e número</label><input class="in" id="f-rua" placeholder="Ex.: Quadra 10, Lote 5, Casa 2" autocomplete="street-address">
+     <label for="f-ref">Ponto de referência (opcional)</label><input class="in" id="f-ref" placeholder="Ex.: perto da padaria">
    </div>
    <label>Como você quer pagar?</label>
    <div class="pagopts">
@@ -1222,9 +1239,9 @@ function telaCheckout(){
    </div>
    <div id="f-local" style="display:${ck.pag==='local'?'block':'none'}">
      <div class="seg" style="margin-top:10px">${[['cartao','Cartão'],['pix','Pix'],['dinheiro','Dinheiro']].map(([k,t])=>`<button data-l="${k}" class="${(ck.local||'cartao')===k?'sel':''}">${t}</button>`).join('')}</div>
-     <div id="f-troco" style="display:${ck.local==='dinheiro'?'block':'none'}"><label>Troco para quanto? (opcional)</label><input class="in" id="f-trocov" placeholder="Ex.: 50" inputmode="decimal"></div>
+     <div id="f-troco" style="display:${ck.local==='dinheiro'?'block':'none'}"><label for="f-trocov">Troco para quanto? (opcional)</label><input class="in" id="f-trocov" placeholder="Ex.: 50" inputmode="decimal"></div>
    </div>
-   <label>Observação (opcional)</label><textarea class="in" id="f-obs" rows="2" placeholder="Ex.: sem granola, tocar o interfone"></textarea>
+   <label for="f-obs">Observação (opcional)</label><textarea class="in" id="f-obs" rows="2" placeholder="Ex.: sem granola, tocar o interfone"></textarea>
    <div class="err" id="f-err"></div>
    <div class="aviso">${ICO.cadeado}Pagamento online pelo <b>Mercado Pago</b>: os dados do cartão são digitados no site do Mercado Pago, nunca aqui.</div>`;
   $('dBody').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ck.modo=b.dataset.m;salvaCampos();telaCheckout()});
@@ -1465,7 +1482,7 @@ render();renderPainel();rota();
   addEventListener('scroll',onScroll,{passive:true});addEventListener('resize',onScroll);aplica(0);onScroll();
 })();
 </script>
-<script src="js/online.js"></script>
+<script src="js/online.js?v=20261218"></script>
 <script src="js/agencia.js"></script>
 <script src="js/papeis.js"></script>
 <script src="js/app.js"></script>
