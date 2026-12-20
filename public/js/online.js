@@ -58,6 +58,7 @@
     if (!r || !r.ok) { err.textContent = j.erro || 'Não foi possível enviar.'; err.style.display = 'block'; err.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (btn) { btn.disabled = false; btn.textContent = 'Enviar pedido'; } return; }
     try { const l = JSON.parse(localStorage.getItem('acaideira_meus') || '[]'); l.unshift({ t: j.token, c: j.codigo, d: Date.now() }); localStorage.setItem('acaideira_meus', JSON.stringify(l.slice(0, 10))); } catch (e) {}
     const resumoSacola = sacola.map(i => `${i.qtd}× ${i.nome}`).join(', ');
+    const linkLoja = linkWhatsLoja(j, sacola);
     sacola = []; atualiza();
     $id('dTitulo').textContent = 'Pedido #' + j.codigo;
     let html = '';
@@ -78,8 +79,41 @@
     html += `<div class="revisao"><div class="rv-h">Seu pedido</div><div class="rv-p">${esc(resumoSacola)}</div><div class="rv-i tot"><span>Total</span><b>${brl(j.total)}</b></div></div>`;
     $id('dBody').innerHTML = html;
     if (j.pix) $id('copiaPix').onclick = () => copiar(j.pix.copiaECola);
-    $id('dFoot').innerHTML = `<a class="btn" href="#pedido/${j.token}" onclick="fechar()">${ICO.pin}Acompanhar meu pedido</a>`;
+    // Avisa a loja: abre o WhatsApp da loja com o pedido já escrito (só aparece se a loja tiver número configurado)
+    $id('dFoot').innerHTML = (linkLoja ? `<a class="btn wpp-btn" href="${esc(linkLoja)}" target="_blank" rel="noopener">Avisar a loja no WhatsApp</a>
+      <small class="pixnome" style="display:block;text-align:center;margin:6px 0 8px">Abre o WhatsApp com o pedido #${esc(j.codigo)} pronto. É só tocar em enviar.</small>` : '')
+      + `<a class="btn${linkLoja ? ' sec' : ''}" href="#pedido/${j.token}" onclick="fechar()">${ICO.pin}Acompanhar meu pedido</a>`;
   };
+
+  // Número de WhatsApp que recebe os pedidos: vem da configuração da loja (painel da loja / tabela loja_config).
+  // Se estiver vazio, o botão não aparece. Aceita com ou sem 55; guarda só os dígitos.
+  function numeroLoja() {
+    let d = String((API && API.whatsapp) || '').replace(/\D/g, '');
+    if (!d) return '';
+    if (d.length <= 11) d = '55' + d;
+    return d.length >= 12 && d.length <= 13 ? d : '';
+  }
+  const PAG_TXT = { pix_online: 'Pix online (pelo site)', cartao_online: 'Cartão online (Mercado Pago)', pix_entrega: 'Pix', cartao_entrega: 'Cartão na maquininha', dinheiro: 'Dinheiro' };
+  // Mensagem do pedido para a loja, com o total e o código que o servidor gravou
+  function msgPedidoLoja(j, itens) {
+    const L = [`*NOVO PEDIDO #${j.codigo}* · feito pelo site`, '', `👤 ${ck.nome} · ${ck.tel}`];
+    if (ck.modo === 'entrega') { L.push(`🛵 *Entrega* · ${ck.bairro}`, `📍 ${ck.rua}`); if (ck.ref) L.push(`↳ Referência: ${ck.ref}`); }
+    else L.push('🏪 *Retirada na loja*');
+    L.push('', '*Itens*');
+    itens.forEach(i => { L.push(`• ${i.qtd}× ${i.nome}`); if (i.det) L.push(`   ${i.det}`); });
+    const cod = codigoPagamento();
+    let pag = PAG_TXT[cod] || cod;
+    if (!cod.endsWith('online')) pag += ck.modo === 'entrega' ? ' na entrega' : ' na loja';
+    if (cod === 'dinheiro') pag += ck.trocov ? ` (troco para R$ ${ck.trocov})` : ' (sem troco)';
+    L.push('', `*Total: ${brl(j.total)}*`, `💰 Pagamento: ${pag}`);
+    if (ck.obs) L.push(`📝 Obs: ${ck.obs}`);
+    if (j.token) L.push('', `Acompanhar: ${location.origin}/#pedido/${j.token}`);
+    return L.join('\n');
+  }
+  function linkWhatsLoja(j, itens) {
+    const n = numeroLoja();
+    return n ? `https://wa.me/${n}?text=${encodeURIComponent(msgPedidoLoja(j, itens))}` : '';
+  }
 
   // ---------- 3. Página "Acompanhe seu pedido" ----------
   const ETAPAS = [['aguardando_pagamento', 'Aguardando pagamento', '⏳'], ['confirmado', 'Pedido confirmado', '✅'], ['em_producao', 'Montando seu açaí', '🥣'], ['saiu', 'Saiu para entrega', '🛵'], ['entregue', 'Entregue', '💜']];
