@@ -2896,9 +2896,9 @@ function Us() {
 		let e = t.dataset.nome.split(" ");
 		t.replaceChildren(), i = e.map((r, i) => {
 			let o = document.createElementNS(zs, "svg");
-			o.setAttribute("class", "ac-nome__linha"), o.setAttribute("aria-hidden", "true"), o.setAttribute("preserveAspectRatio", "none"), o.innerHTML = `<defs><pattern id="ac-foto-${i}" patternUnits="userSpaceOnUse"><image href="${n}" preserveAspectRatio="xMidYMid slice"/></pattern>
+			o.setAttribute("class", "ac-nome__linha"), o.setAttribute("aria-hidden", "true"), o.setAttribute("preserveAspectRatio", "none"), o.innerHTML = `<defs><pattern id="ac-foto-${i}" patternUnits="userSpaceOnUse"><image preserveAspectRatio="xMidYMid slice"/></pattern>
         <pattern id="ac-tinta-${i}" patternUnits="userSpaceOnUse"><path fill="var(--ac-tinta)"/></pattern></defs>
-        <text fill="url(#ac-foto-${i})">${r}</text><text fill="url(#ac-tinta-${i})">${r}</text>`, t.append(o);
+        <text fill="#fff">${r}</text><text fill="url(#ac-tinta-${i})">${r}</text>`, t.append(o);
 			let s = a(r, getComputedStyle(o.querySelector("text")).fontFamily);
 			o.setAttribute("viewBox", `${s.x} ${s.y} ${s.w} ${s.h}`);
 			let [c, l] = o.querySelectorAll("pattern");
