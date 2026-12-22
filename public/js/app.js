@@ -138,7 +138,7 @@ ${cats.map(c => `<section class="ap-sec" id="ap-s-${slug(c)}"><div class="ap-h a
 
   function infoLoja() {
     return `<a class="ap-ln" href="${MAPA}" target="_blank" rel="noopener"><i>${ICO.pin}</i><div><b>Endereço</b><small>${ENDERECO}</small></div></a>
-<a class="ap-ln" href="https://wa.me/${LOJA.whats}" target="_blank" rel="noopener"><i>${ICO.chat}</i><div><b>WhatsApp</b><small>(61) 98202-2436 · dúvidas e acompanhamento do pedido</small></div></a>
+<a class="ap-ln" href="https://wa.me/${LOJA.whats}" target="_blank" rel="noopener"><i>${ICO.chat}</i><div><b>WhatsApp</b><small>(61) 99246-7741 · dúvidas e acompanhamento do pedido</small></div></a>
 <div class="ap-ln"><i>${ICO.moto}</i><div><b>Entrega e retirada</b><small>Entrega em ${esc(LOJA.tempoEntrega)} · retirada em cerca de ${esc(LOJA.tempoRetirada)}, sem fila</small></div></div>
 <div class="ap-ln"><i>${ICO.cartao}</i><div><b>Pagamento</b><small>Pix, cartão online (Mercado Pago) ou cartão, Pix e dinheiro na entrega</small></div></div>
 <div class="ap-ln"><i>${ICO.alerta}</i><div><b>Alérgenos</b><small>Alguns produtos podem conter leite, amendoim, castanhas, soja e glúten, e pode haver contato cruzado. Tem alergia? Fale com a gente antes de pedir.</small></div></div>`;
