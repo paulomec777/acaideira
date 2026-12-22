@@ -85,9 +85,10 @@
 
 ${cats.map(c => `<section class="ap-sec" id="ap-s-${slug(c)}"><div class="ap-h ap-rv"><h2>${esc(c.replace('Açaídeiras ', ''))}</h2><small>${PRONTOS.filter(p => p.cat === c).length} opções</small></div><div class="ap-list">${PRONTOS.map((p, i) => p.cat === c ? linhaProduto(p, i) : '').join('')}</div></section>`).join('')}
 
-<section class="ap-sec" id="ap-s-monte-fim"><div class="ap-h ap-rv"><h2>Não achou o seu?</h2></div><p class="ap-sub2 ap-rv">Monte do seu jeito: você escolhe o tamanho, o sabor e cada camada do copo.</p>
-  <button class="ap-ban ap-rv" onclick="APP_.montar()"><h3>MONTE<br>O <span>SEU</span></h3><p>Escolha cada camada e veja os ingredientes caindo no seu copo.</p><span class="go">MONTAR AGORA · ${brl(TAMANHOS[0].preco)}</span>
-  <div class="ap-orb"><div class="sc"></div><img class="f" src="img/anim/morango.webp" style="left:6px;top:10px" alt=""><img class="f" src="img/anim/banana.webp" style="right:44px;top:-6px;animation-delay:-1.5s" alt=""><img class="f" src="img/anim/uva.webp" style="left:18px;bottom:6px;width:44px;animation-delay:-3s" alt=""><img class="f" src="img/anim/granola.webp" style="right:40px;bottom:-4px;animation-delay:-2.2s" alt=""></div></button></section>
+<section class="ap-sec" id="ap-s-monte-fim"><div class="ap-h ap-rv"><h2>Não achou o seu?</h2></div><p class="ap-sub2 ap-rv">Então cria o seu: do sabor à cobertura, quem escolhe é você.</p>
+  <button class="ap-ban2 ap-rv" onclick="APP_.montar()"><span class="b2-kick">CRIE O SEU</span><h3>SEU AÇAÍ,<br><span>SUAS REGRAS</span></h3><p>Ninho, Nutella, Fini, paçoca... coloque o que quiser e veja cair no copo.</p><span class="go">MONTAR AGORA · ${brl(TAMANHOS[0].preco)}</span>
+  <span class="b2-palco" aria-hidden="true"><img class="b2-copo" src="img/anim/copo.png" alt=""><span class="b2-dentro"></span><img class="b2-bola" src="img/anim/acai_topo.webp" alt=""><img class="b2-cai c1" src="img/anim/nutella.webp" alt=""><img class="b2-cai c2" src="img/anim/f_mix.webp" alt=""><img class="b2-cai c3" src="img/anim/marsh.webp" alt=""><img class="b2-cai c4" src="img/anim/cereja.webp" alt=""></span>
+  <span class="b2-fita" aria-hidden="true"><span>${['Creme de Ninho', 'Nutella', 'Linha Fini', 'Paçoca', 'Ovomaltine', 'Cereja', 'Marshmallow', 'Kinder Bueno'].map(t => `<i>${t}</i><b>✦</b>`).join('').repeat(2)}</span></span></button></section>
 
 <section class="ap-sec" id="ap-s-loja"><div class="ap-h ap-rv"><h2>A loja</h2></div><div class="ap-loja ap-rv">${infoLoja()}</div></section>
 <div class="ap-rod"><b>AÇAIDEIRA</b>Sorvete &amp; Açaí · Seu momento mais gostoso começa aqui<br><a href="${IG}" target="_blank" rel="noopener">@acaideira.sorvete.acai</a></div>

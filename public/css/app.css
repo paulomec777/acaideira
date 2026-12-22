@@ -159,6 +159,37 @@ body.app .toast.on{transform:translateX(-50%)}
 @keyframes apGira{to{transform:rotate(360deg)}}
 @keyframes apBoia{50%{transform:translateY(-12px) rotate(12deg)}}
 
+/* ---------- banner do final: Crie o seu (visual próprio, claro, com ingredientes caindo no copo) ---------- */
+.ap-ban2{position:relative;display:block;width:calc(100% - 36px);margin:14px 18px 6px;min-height:310px;border-radius:28px;overflow:hidden;text-align:left;padding:22px 140px 60px 20px!important;color:#2a0d3d;
+  background:radial-gradient(circle at 88% 30%,#fff 0,#f3eafa 38%,#dcc8ee 100%)!important;border:1px solid #ffffff66!important;box-shadow:0 30px 60px #0009}
+.ap-ban2::before{content:"";position:absolute;right:-60px;bottom:-70px;width:260px;height:260px;border-radius:50%;background:conic-gradient(from 0deg,#a8d67255,#ff7eb655,#c7b3ff77,#a8d67255);filter:blur(18px);animation:b2Gira 14s linear infinite}
+.ap-ban2>*{position:relative}
+.ap-ban2 .b2-kick{display:inline-block;font:700 11px Poppins,sans-serif;letter-spacing:1.6px;color:#fff;background:#2a0d3d;padding:4px 10px;border-radius:999px;transform:rotate(-3deg);margin-bottom:10px}
+.ap-ban2 h3{font:400 32px/.95 Anton,Impact,sans-serif;margin:0;color:#2a0d3d;letter-spacing:.5px}
+.ap-ban2 h3 span{color:#7b3a8f;background:linear-gradient(90deg,#7b3a8f,#d94f9a,#7b3a8f);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:b2Brilho 4s linear infinite}
+.ap-ban2 p{font-size:13px;color:#4a2a5c;margin:10px 0 16px;line-height:1.4}
+.ap-ban2 .go{display:inline-flex;align-items:center;gap:6px;background:#2a0d3d;color:#a8d672;font:400 16px Anton,Impact,sans-serif;letter-spacing:.8px;padding:10px 16px;border-radius:999px;box-shadow:0 8px 22px #2a0d3d55;margin-right:-120px;position:relative;z-index:5;animation:b2Pulsa 2.4s ease-in-out infinite}
+.b2-palco{position:absolute!important;right:6px;bottom:108px;width:128px;height:200px}
+.b2-copo{position:absolute;left:0;bottom:0;width:128px;z-index:2;opacity:.9}
+.b2-dentro{position:absolute;left:0;bottom:0;width:128px;height:174px;z-index:1;background:url(../img/anim/l_ninho.jpg) center/auto 100%;clip-path:polygon(10% 35%,90% 35%,74% 94%,26% 94%);animation:b2Mexe 6s ease-in-out infinite}
+.b2-bola{position:absolute;left:10px;bottom:104px;width:108px;z-index:3;filter:drop-shadow(0 8px 10px #0004);animation:b2Bola 6s ease-in-out infinite}
+.b2-cai{position:absolute;z-index:4;left:40px;top:-40px;width:48px;opacity:0;filter:drop-shadow(0 8px 10px #0005);animation:b2Cai 6s cubic-bezier(.5,0,.75,.4) infinite}
+.b2-cai.c1{width:30px;left:52px}
+.b2-cai.c2{animation-delay:1.5s;left:28px}
+.b2-cai.c3{animation-delay:3s;width:34px;left:62px}
+.b2-cai.c4{animation-delay:4.5s;left:38px}
+.b2-fita{position:absolute!important;left:0;right:0;bottom:0;height:38px;background:#2a0d3d;display:flex;align-items:center;overflow:hidden;transform:rotate(-2deg) translateY(4px);transform-origin:left}
+.b2-fita>span{display:flex;gap:10px;white-space:nowrap;animation:b2Fita 16s linear infinite;padding-left:10px}
+.b2-fita i{font:400 15px Anton,Impact,sans-serif;font-style:normal;letter-spacing:.8px;color:#fff;text-transform:uppercase}
+.b2-fita b{color:#a8d672;font-size:12px}
+@keyframes b2Cai{0%{opacity:0;transform:translateY(-30px) rotate(-20deg) scale(.8)}8%{opacity:1}22%{opacity:1;transform:translateY(58px) rotate(15deg) scale(1)}28%{opacity:0;transform:translateY(68px) scale(.6)}100%{opacity:0;transform:translateY(68px) scale(.6)}}
+@keyframes b2Bola{0%,100%{transform:translateY(0) scale(1)}22%,47%,72%,97%{transform:translateY(3px) scale(1.04,.96)}30%,55%,80%{transform:translateY(0) scale(1)}}
+@keyframes b2Mexe{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes b2Gira{to{transform:rotate(360deg)}}
+@keyframes b2Brilho{to{background-position:-200% 0}}
+@keyframes b2Pulsa{50%{transform:scale(1.04)}}
+@keyframes b2Fita{to{transform:translateX(-50%)}}
+
 /* ---------- sabores (cor muda ao deslizar) ---------- */
 .ap-sabw{transition:background .6s ease;padding:26px 0 22px;margin-top:22px;border-radius:32px;background:var(--sb,#3d1048);margin-inline:8px}
 .ap-sabw .ap-h h2{color:var(--sx,#fff)}
