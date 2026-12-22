@@ -85,6 +85,10 @@
 
 ${cats.map(c => `<section class="ap-sec" id="ap-s-${slug(c)}"><div class="ap-h ap-rv"><h2>${esc(c.replace('Açaídeiras ', ''))}</h2><small>${PRONTOS.filter(p => p.cat === c).length} opções</small></div><div class="ap-list">${PRONTOS.map((p, i) => p.cat === c ? linhaProduto(p, i) : '').join('')}</div></section>`).join('')}
 
+<section class="ap-sec" id="ap-s-monte-fim"><div class="ap-h ap-rv"><h2>Não achou o seu?</h2></div><p class="ap-sub2 ap-rv">Monte do seu jeito: você escolhe o tamanho, o sabor e cada camada do copo.</p>
+  <button class="ap-ban ap-rv" onclick="APP_.montar()"><h3>MONTE<br>O <span>SEU</span></h3><p>Escolha cada camada e veja os ingredientes caindo no seu copo.</p><span class="go">MONTAR AGORA · ${brl(TAMANHOS[0].preco)}</span>
+  <div class="ap-orb"><div class="sc"></div><img class="f" src="img/anim/morango.webp" style="left:6px;top:10px" alt=""><img class="f" src="img/anim/banana.webp" style="right:44px;top:-6px;animation-delay:-1.5s" alt=""><img class="f" src="img/anim/uva.webp" style="left:18px;bottom:6px;width:44px;animation-delay:-3s" alt=""><img class="f" src="img/anim/granola.webp" style="right:40px;bottom:-4px;animation-delay:-2.2s" alt=""></div></button></section>
+
 <section class="ap-sec" id="ap-s-loja"><div class="ap-h ap-rv"><h2>A loja</h2></div><div class="ap-loja ap-rv">${infoLoja()}</div></section>
 <div class="ap-rod"><b>AÇAIDEIRA</b>Sorvete &amp; Açaí · Seu momento mais gostoso começa aqui<br><a href="${IG}" target="_blank" rel="noopener">@acaideira.sorvete.acai</a></div>
 
