@@ -269,6 +269,8 @@ ${cats.map(c => `<section class="ap-sec" id="ap-s-${slug(c)}"><div class="ap-h a
     const lim = TAMANHOS.find(x => x.id === sel.tam).lim, nm = sel.meio.length, nc = sel.comps.length, np = sel.prem.length;
     return { 'mt-tam': MO.tamOk, 'mt-base': !!sel.base, 'mt-meio': MO.nao.meio || nm > 0, 'mt-comp': nc > 0, 'mt-prem': MO.nao.prem || np > 0, 'mt-cob': MO.cobOk }[id];
   }
+  // o copo animado pergunta se o recheio já foi decidido (até lá o açaí fica pela metade)
+  window.APP_MEIO_OK = () => !MO.nao || !!feito('mt-meio');
   const falta = () => ETAPAS.filter(([id]) => !feito(id));
   function irPara(id) { const sc = E('apMsc'), el = E(id); if (!el) return; const topo = E('apMtop').offsetHeight - E('apCupw').offsetHeight + 172; const y = sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top; sc.scrollTo({ top: Math.max(0, y - topo + 2), behavior: 'smooth' }); }
   function avancar(id) {

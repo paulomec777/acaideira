@@ -66,7 +66,7 @@
       if (id === 'tam') { D.tamOk = true; avancar('tam'); }
       else if (id === 'base' && !stat && sel.base) avancar('base');
       else if (id === 'meio') {
-        if (vazio && !sel.meio.length) { D.nao.meio = true; avancar('meio'); }
+        if (vazio && !sel.meio.length) { D.nao.meio = true; try { desenhaCopo(); } catch (e) { } avancar('meio'); }
         else { if (sel.meio.length) D.nao.meio = false; if (sel.meio.length >= 2) avancar('meio'); else decora(); }
       }
       else if (id === 'comp') { if (!vazio && !cont && sel.comps.length >= lim()) avancar('comp'); else decora(); }

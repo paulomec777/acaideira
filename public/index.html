@@ -1078,26 +1078,41 @@ function render(){
 }
 let MODO='a';
 function setModo(m){MODO=m;document.querySelectorAll('.modo button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));desenhaCopo._keys=[];$('toppers').innerHTML='';render()}
-function desenhaCopo(){const _r=sel.base;if(!_r)sel.base='trad';try{_desenhaCopo()}finally{sel.base=_r}}
+// O copo se monta como na loja: vazio até escolher o sabor; o açaí vai até a metade enquanto o recheio não foi decidido;
+// depois o resto do açaí, e por cima cada item na ordem em que o cliente escolheu.
+function recheioDecidido(){try{if(document.body.classList.contains('app'))return window.APP_MEIO_OK?APP_MEIO_OK():true;return window.PASSOS_PC?PASSOS_PC.feito('meio'):true}catch(e){return true}}
+function desenhaCopo(){_desenhaCopo()}
 function _desenhaCopo(){
   const t=tam(),esc={300:.74,400:.84,500:.93,700:1}[t.id]||.93,D=MODO==='d',vbW=D?820:470;
   const cupbox=$('cupbox'),svg=$('copoSvg');svg.setAttribute('viewBox',`0 0 ${vbW} 640`);
   cupbox.style.aspectRatio=vbW+'/640';cupbox.style.width=`min(100%,${Math.round(esc*215*vbW/470*(D?.92:1))}px)`;$('tamLabel').textContent=t.ap+' • '+t.nome;
   // ---- camadas (de baixo para cima)
   const tintBase={trad:null,zero:['#2a0636',.25],cupu:null,banana:['#7a3b7a',.2],morango:['#b0204f',.28],maracuja:['#8a4a2a',.2],avela:['#4a2420',.3],ninho:['#d9c3e8',.25],cereja:['#9a0f3a',.32],abacaxi:['#b08a2a',.22],pacoca:['#9a6a3a',.25],coco:['#efe6f2',.28],cookies:['#5a3a2a',.28]};
-  const baseNome=BASES.find(b=>b.id===sel.base).nome;
+  const _bs=BASES.find(b=>b.id===sel.base),baseNome=_bs?_bs.nome:'';
   let nAc=0;const CUPU={tex:'ninho',tint:['#e8d3a8',.55]};
   const acai=(nome)=>sel.base==='acaicupu'?((nAc++%2)?{tex:'sabcupu',tint:null,nome:'Cupuaçu'}:{tex:'sabtrad',tint:null,nome:nome||'Açaí'}):sel.base==='cupu'?{tex:'sabcupu',tint:null,nome:nome||'Cupuaçu'}:true?{tex:'sab'+sel.base,tint:null,nome:nome||nomeSab}:sel.base==='cupu'?{tex:'ninho',tint:['#e8d3a8',.55],nome:nome||'Açaí de cupuaçu'}:{tex:'acai',tint:tintBase[sel.base],nome:nome||'Açaí'};
   const MEIOL={};MEIO.forEach(m=>MEIOL[m.id]={tex:'r'+m.id});
   const PREML={ninho:{tex:'ninho'},avela:{tex:'nutella'},cookies:{tex:'ninho',tint:['#7a5638',.45]},coco:{tex:'ninho',tint:['#ffffff',.3]},cramend:{tex:'nutella',tint:['#d39a52',.55]},kinder:{tex:'nutella',tint:['#c9a27a',.4]}};
   const nomeSab=sel.base==='cupu'?'Açaí de cupuaçu':sel.base==='acaicupu'?'Açaí':baseNome.replace(' (Tradicional)','').replace(' (meio a meio)','').replace('Açaí com ','Açaí c/ ').replace('Creme de ','');
-  const L=[];L.push({k:'base',w:1.5,...acai(nomeSab)});
-  sel.meio.forEach((id,i)=>{const m=MEIO.find(x=>x.id===id);L.push({k:'m'+id,w:.8,...MEIOL[id],nome:m.nome});L.push({k:'a'+i,w:.8,...acai()})});
-  if(sel.comps.includes('gran'))L.push({k:'gran',w:.55,tex:'granola',nome:'Granola'});
-  sel.prem.filter(id=>PREML[id]).forEach(id=>{const p=PREM.find(x=>x.id===id);L.push({k:'p'+id,w:.6,...PREML[id],nome:p.nome})});
-  L.push({k:'top',w:.6,...acai()});
+  // ordem em que cada item foi escolhido (o que sai some, o que entra vai para o fim da fila)
+  const ORD=desenhaCopo._ord||(desenhaCopo._ord=[]),agora=[...sel.meio.map(x=>'m:'+x),...sel.comps.map(x=>'c:'+x),...sel.prem.map(x=>'p:'+x)];
+  for(let i=ORD.length-1;i>=0;i--)if(!agora.includes(ORD[i]))ORD.splice(i,1);agora.forEach(x=>{if(!ORD.includes(x))ORD.push(x)});
+  const pos=x=>ORD.indexOf(x);
+  const temBase=!!_bs,cheio=temBase&&recheioDecidido(),sb=sel.base||'';
+  const L=[];
+  if(temBase){
+    L.push({k:'base'+sb,w:1.5,...acai(nomeSab)});
+    sel.meio.forEach((id,i)=>{const m=MEIO.find(x=>x.id===id);L.push({k:'m'+id+sb,w:.8,...MEIOL[id],nome:m.nome});if(cheio)L.push({k:'a'+i+sb,w:.8,...acai()})});
+    if(cheio)L.push({k:'top'+sb,w:.6,...acai()});
+    // granola e cremes vão por cima, na ordem em que foram escolhidos
+    const cima=[];if(sel.comps.includes('gran'))cima.push(['c:gran',{k:'gran'+sb,w:.5,tex:'granola',nome:'Granola'}]);
+    sel.prem.filter(id=>PREML[id]).forEach(id=>{const p=PREM.find(x=>x.id===id);cima.push(['p:'+id,{k:'p'+id+sb,w:.5,...PREML[id],nome:p.nome}])});
+    cima.sort((a,b)=>pos(a[0])-pos(b[0])).forEach(c=>L.push(c[1]));
+  }
   for(let i=L.length-1;i>0;i--){if(L[i].tex===L[i-1].tex&&L[i].nome===L[i-1].nome&&!L[i].tint&&!L[i-1].tint){L[i-1].w+=L[i].w;L.splice(i,1)}}
-  const tot=L.reduce((s,l)=>s+l.w,0);let yb=600;L.forEach(l=>{l.yb=yb;l.yt=yb-l.w/tot*480;yb=l.yt});const yTop=L[L.length-1].yt;
+  // até decidir o recheio o açaí fica pela metade; depois enche até a borda
+  const enche=!L.length?0:cheio?1:Math.min(.8,.5+.13*(L.length-1));
+  const tot=L.reduce((s,l)=>s+l.w,0)||1;let yb=600;L.forEach(l=>{l.yb=yb;l.yt=yb-l.w/tot*480*enche;yb=l.yt});const yTop=L.length?L[L.length-1].yt:600;
   const inner=y=>{const f=(y-58)/538;return[30+f*88,440-f*88]};
   const prev=new Set(desenhaCopo._keys||[]);desenhaCopo._keys=L.map(l=>l.k);
   const amp=D?3:11;const nutNova=(sel.meio.includes('nutella')||sel.prem.includes('avela'))&&!desenhaCopo._nut;
@@ -1106,16 +1121,16 @@ function _desenhaCopo(){
   [...L].reverse().forEach((l,ri)=>{const i=L.length-1-ri,ph=i*1.7,d=wave(l.yt,ph),full=d+' L470 640 L0 640 Z',novo=!prev.has(l.k);
     const dl=novo?(.25+ord*.12):0;if(novo)ord++;
     layers+=`<g class="ly${novo?' novo':''}" style="animation-delay:${l.tex==='nutella'&&novo?.55:dl}s;${l.tex==='nutella'&&novo?'animation-duration:1.6s':''}"><path d="${full}" fill="url(#t_${l.tex})"/>${l.tint?`<path d="${full}" fill="${l.tint[0]}" opacity="${l.tint[1]}"/>`:''}<path d="${d}" transform="translate(0,6)" fill="none" stroke="#1a0420" stroke-opacity=".35" stroke-width="10" filter="url(#bl)"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.6"/></g>`;
-    if(novo&&!D&&prev.size&&l.tex!=='nutella'&&!nutNova)streams+=`<g class="stream" style="animation-delay:${Math.max(0,dl-.25)}s"><rect x="212" y="-40" width="46" height="${l.yt+50}" rx="23" fill="url(#t_${l.tex})"/>${l.tint?`<rect x="212" y="-40" width="46" height="${l.yt+50}" rx="23" fill="${l.tint[0]}" opacity="${l.tint[1]}"/>`:''}</g>`});
+    if(novo&&!D&&(prev.size||desenhaCopo._vazio)&&l.tex!=='nutella'&&!nutNova)streams+=`<g class="stream" style="animation-delay:${Math.max(0,dl-.25)}s"><rect x="212" y="-40" width="46" height="${l.yt+50}" rx="23" fill="url(#t_${l.tex})"/>${l.tint?`<rect x="212" y="-40" width="46" height="${l.yt+50}" rx="23" fill="${l.tint[0]}" opacity="${l.tint[1]}"/>`:''}</g>`});
   // cúpula de açaí no topo (A)
-  const topo=L[L.length-1],[dl,dr]=inner(yTop);
+  const topo=L[L.length-1]||{tex:'acai'},[dl,dr]=inner(yTop);
   const domeD=`M${dl} ${yTop+8} C${dl+40} ${yTop-50} ${dr-40} ${yTop-50} ${dr} ${yTop+8} Q235 ${yTop+24} ${dl} ${yTop+8}Z`;
-  const dome=D?'':`<g class="dome"><path d="${domeD}" fill="url(#t_${topo.tex})"/>${topo.tint?`<path d="${domeD}" fill="${topo.tint[0]}" opacity="${topo.tint[1]}"/>`:''}<path d="${domeD}" fill="url(#domeHi)"/><path d="M${dl+30} ${yTop-6} C${dl+70} ${yTop-40} ${dr-90} ${yTop-44} ${dr-50} ${yTop-24}" stroke="#fff" stroke-opacity=".35" stroke-width="3" fill="none" stroke-linecap="round" filter="url(#bl2)"/></g>`;
+  const dome=D||!cheio?'':`<g class="dome"><path d="${domeD}" fill="url(#t_${topo.tex})"/>${topo.tint?`<path d="${domeD}" fill="${topo.tint[0]}" opacity="${topo.tint[1]}"/>`:''}<path d="${domeD}" fill="url(#domeHi)"/><path d="M${dl+30} ${yTop-6} C${dl+70} ${yTop-40} ${dr-90} ${yTop-44} ${dr-50} ${yTop-24}" stroke="#fff" stroke-opacity=".35" stroke-width="3" fill="none" stroke-linecap="round" filter="url(#bl2)"/></g>`;
   // cobertura
-  let cob='';if(sel.cob!=='nenhuma'){const c=sel.cob==='choc'?'#5c3317':sel.cob==='morc'?'#d92a45':sel.cob==='mel'?'#e8a93a':'#f1ddb0';
+  let cob='';if(sel.cob!=='nenhuma'&&L.length){const c=sel.cob==='choc'?'#5c3317':sel.cob==='morc'?'#d92a45':sel.cob==='mel'?'#e8a93a':'#f1ddb0';
     let d=wave(yTop-4,(L.length-1)*1.7)+` L470 ${yTop+14}`;[[400,70],[330,45],[255,95],[180,55],[110,80],[60,40]].forEach(([x,len])=>{d+=` L${x+14} ${yTop+14} Q${x+13} ${yTop+14+len} ${x} ${yTop+14+len} Q${x-13} ${yTop+14+len} ${x-14} ${yTop+14}`});d+=` L0 ${yTop+14} Z`;
     cob=`<path d="${d}" fill="${c}" opacity=".96"/><path d="${d}" fill="url(#gl)" opacity=".5"/>`;
-    if(!D){let z=`M${dl+20} ${yTop-4}`;for(let j=0;j<7;j++){const xx=dl+34+j*(dr-dl-60)/6,yy=yTop-(j%2?30:14)-Math.sin(j/6*Math.PI)*12;z+=` Q${xx-12} ${yy-14} ${xx} ${yy}`}
+    if(!D&&cheio){let z=`M${dl+20} ${yTop-4}`;for(let j=0;j<7;j++){const xx=dl+34+j*(dr-dl-60)/6,yy=yTop-(j%2?30:14)-Math.sin(j/6*Math.PI)*12;z+=` Q${xx-12} ${yy-14} ${xx} ${yy}`}
       cob+=`<path d="${z}" stroke="${c}" stroke-width="9" fill="none" stroke-linecap="round" class="drizzle"/><path d="${z}" stroke="#fff" stroke-opacity=".45" stroke-width="2.5" fill="none" stroke-linecap="round" transform="translate(-1,-2)"/>`}}
   const clip='M30 58 L440 58 L352 596 Q348 616 328 616 L142 616 Q122 616 118 596 Z';
   const gotas=[[70,180,5],[95,260,3.5],[375,330,3.5],[120,420,4.5],[350,470,5],[80,330,2.5],[405,120,3],[110,520,3],[340,540,4],[90,140,2.5],[385,400,2.5]].map(([x,y,r])=>`<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r*1.3}" fill="url(#gota)"/>`).join('');
@@ -1131,7 +1146,7 @@ function _desenhaCopo(){
     topTxt.forEach((tx,k)=>{labs+=`<g class="lab" style="animation-delay:${.2+k*.1}s"><text x="500" y="${30+k*34}" fill="#e9ffd0" font-family="Poppins,Inter,sans-serif" font-weight="600" font-size="23">${tx.length>26?tx.slice(0,25)+'…':tx}</text></g>`});
     extra+=labs}
   svg.innerHTML=`<defs><clipPath id="cc"><path d="${clip}"/></clipPath><clipPath id="half"><rect x="0" y="0" width="235" height="640"/></clipPath>
-   ${['acai','ninho','nutella','granola'].map(k=>`<pattern id="t_${k}" patternUnits="userSpaceOnUse" width="470" height="263"><image href="img/anim/l_${k}.jpg" width="470" height="263" preserveAspectRatio="xMidYMid slice"/></pattern>`).join('')}${sel.meio.map(k=>`<pattern id="t_r${k}" patternUnits="userSpaceOnUse" width="200" height="200"><image href="${(MEIO.find(m=>m.id===k)||{}).foto||'img/rech/'+k+'.jpg'}" width="200" height="200"/></pattern>`).join('')}${[...new Set([sel.base,'trad','cupu'])].map(k=>`<pattern id="t_sab${k}" patternUnits="userSpaceOnUse" width="260" height="260"><image href="img/sab/${k}.jpg" width="260" height="260"/></pattern>`).join('')}
+   ${['acai','ninho','nutella','granola'].map(k=>`<pattern id="t_${k}" patternUnits="userSpaceOnUse" width="470" height="263"><image href="img/anim/l_${k}.jpg" width="470" height="263" preserveAspectRatio="xMidYMid slice"/></pattern>`).join('')}${sel.meio.map(k=>`<pattern id="t_r${k}" patternUnits="userSpaceOnUse" width="200" height="200"><image href="${(MEIO.find(m=>m.id===k)||{}).foto||'img/rech/'+k+'.jpg'}" width="200" height="200"/></pattern>`).join('')}${[...new Set([sel.base,'trad','cupu'].filter(Boolean))].map(k=>`<pattern id="t_sab${k}" patternUnits="userSpaceOnUse" width="260" height="260"><image href="img/sab/${k}.jpg" width="260" height="260"/></pattern>`).join('')}
    <linearGradient id="cil" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".18" stop-color="#000" stop-opacity="0"/><stop offset=".3" stop-color="#fff" stop-opacity=".12"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset=".85" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></linearGradient>
    <linearGradient id="cut" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".1" stop-color="#fff" stop-opacity="0"/></linearGradient>
    <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
@@ -1150,11 +1165,13 @@ function _desenhaCopo(){
    ${gotas}<g class="gota-desce"><path d="M393 150 L393 205" stroke="#fff" stroke-opacity=".25" stroke-width="3" stroke-linecap="round"/><ellipse cx="393" cy="210" rx="5.5" ry="7.5" fill="url(#gota)"/></g>
    <g class="nevoa"><ellipse cx="170" cy="70" rx="70" ry="16" fill="#fff" opacity=".35" filter="url(#bl8)"/><ellipse cx="300" cy="62" rx="60" ry="14" fill="#fff" opacity=".3" filter="url(#bl8)" class="n2"/></g>`}
    <ellipse cx="${stx}" cy="275" rx="${D?48:60}" ry="${D?52:66}" fill="url(#stk)" stroke="#fff" stroke-width="2"/><image href="img/logo.png" x="${stx-(D?38:47)}" y="${275-(D?30:37)}" width="${D?76:94}" height="${D?58:72}"/>
+   ${!L.length&&!D?`<g class="vazio-tx"><text x="235" y="430" text-anchor="middle" fill="#fff" fill-opacity=".8" font-family="Poppins,Inter,sans-serif" font-weight="600" font-size="26">Copo vazio</text><text x="235" y="464" text-anchor="middle" fill="#fff" fill-opacity=".6" font-family="Poppins,Inter,sans-serif" font-size="21">escolha o sabor para encher</text></g>`:''}
    ${extra}`;
+  desenhaCopo._vazio=!L.length;
   // ---- complementos por cima (dentro do copo, na superfície)
   const SPRITE={morango:'morango',f_beijinho:'beijinho',c_morango:'morango',c_banana:'banana',c_uva:'uva'};['f_bananinha','f_dentadura','f_amora','f_minhoca','f_mix','leite','pacoca','amendoim','flocos','amchoc','choccroc','gotas','biju','jujuba','cereja','gominha','confete','marsh','maltine','farinha','uva','banana'].forEach(s=>SPRITE[s]=s);
   const TAMSP={leite:23,farinha:23,flocos:22,amendoim:22,choccroc:22,gotas:21,confete:21,maltine:22,marsh:14,biju:15,cereja:18};
-  const its=[...sel.prem.filter(id=>!PREML[id]),...sel.comps.filter(id=>id!=='gran')];const box=$('toppers');const atuais=new Set(its);
+  const its=[...sel.prem.filter(id=>!PREML[id]).map(id=>['p:'+id,id]),...sel.comps.filter(id=>id!=='gran').map(id=>['c:'+id,id])].sort((a,b)=>pos(a[0])-pos(b[0])).map(x=>x[1]);const box=$('toppers');const atuais=new Set(its);
   [...box.children].forEach(el=>{if(!atuais.has(el.dataset.id)){el.animate([{opacity:1},{opacity:0,transform:'translate(-50%,-160%) scale(.4)'}],{duration:260,easing:'ease-in'}).onfinish=()=>el.remove()}});
   const [xl,xr]=inner(yTop),n=its.length,k=470/vbW;
   its.forEach((id,i)=>{const fr=n===1?.5:i/(n-1),sx=xl+46+fr*(xr-xl-92),x=sx/vbW*100,y=(yTop+(D?14:6)-(D?0:Math.sin(fr*Math.PI)*30)-(i%2?8:0))/640*100;
@@ -1485,8 +1502,8 @@ render();renderPainel();rota();
 <script src="js/online.js?v=20261218"></script>
 <script src="js/agencia.js"></script>
 <script src="js/papeis.js"></script>
-<script src="js/app.js?v=20261222"></script>
-<script src="js/passos.js"></script>
+<script src="js/app.js?v=20261222m"></script>
+<script src="js/passos.js?v=20261222m"></script>
 <script type="module" src="efeitos/topo.js?v=20261221"></script>
 </body>
 </html>
