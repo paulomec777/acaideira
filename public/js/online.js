@@ -160,13 +160,15 @@
   const CONFERIR = {
     repetido: 'Pagou de novo um pedido que já estava pago. Devolva este pagamento no Mercado Pago.',
     cancelado: 'O pagamento chegou depois que o pedido foi cancelado. Aceite o pedido ou devolva o dinheiro no Mercado Pago.',
-    valor_diferente: 'O valor pago é diferente do total do pedido. Confira no Mercado Pago.' };
+    valor_diferente: 'O valor pago é diferente do total do pedido. Confira no Mercado Pago.',
+    sem_historico: 'Pedido antigo, que já teve um pagamento devolvido, recebeu outro. Confira no Mercado Pago antes de devolver.',
+    valendo: 'Uma parte deste pagamento foi devolvida ao cliente. O pedido continua pago; confira se o valor está certo.' };
   async function carregaConferir() {
-    const { data, error } = await SB.from('pagamentos').select('mp_id,valor,situacao,pedidos(codigo,cliente,total)').in('situacao', Object.keys(CONFERIR)).is('resolvido_em', null).order('criado_em');
+    const { data, error } = await SB.from('pagamentos').select('mp_id,valor,estornado,situacao,pedidos(codigo,cliente,total)').or('situacao.in.(repetido,cancelado,valor_diferente,sem_historico),and(situacao.eq.valendo,estornado.gt.0)').is('resolvido_em', null).order('criado_em');
     let box = $id('al-conferir');
     if (error || !data.length) { box?.remove(); return; }
     if (!box) { box = document.createElement('div'); box.id = 'al-conferir'; box.className = 'al-card'; $id('tab-pedidos').prepend(box); }
-    box.innerHTML = '<h4>⚠️ Pagamentos para conferir</h4>' + data.map(g => `<div class="al-conf"><p><b>Pedido #${esc(g.pedidos.codigo)}</b> · ${esc(g.pedidos.cliente)} · pagou ${brl(Number(g.valor))}</p>
+    box.innerHTML = '<h4>⚠️ Pagamentos para conferir</h4>' + data.map(g => `<div class="al-conf"><p><b>Pedido #${esc(g.pedidos.codigo)}</b> · ${esc(g.pedidos.cliente)} · pagou ${brl(Number(g.valor))}${Number(g.estornado) ? `, devolvido ${brl(Number(g.estornado))}` : ''}</p>
       <p>${CONFERIR[g.situacao]}<br><small>Número do pagamento: ${esc(g.mp_id)}</small></p>
       <div class="al-acts">${g.situacao === 'cancelado' ? `<button class="al-b prim" data-pag="${esc(g.mp_id)}" data-acao="aceitar">Aceitar o pedido</button>` : ''}<button class="al-b" data-pag="${esc(g.mp_id)}" data-acao="resolvido">Já resolvi</button></div></div>`).join('');
     box.querySelectorAll('[data-pag]').forEach(b => b.onclick = async () => {
@@ -209,7 +211,11 @@
     if (st === 'fim' && p.modo === 'entrega') {
       const c = prompt('Digite o código de entrega que o cliente informou ao motoboy:');
       if (c == null) return;
-      if (c.trim() !== p.db.codigo_entrega) { alert('Código errado. Confira com o cliente antes de finalizar.'); return; }
+      const { data: certo, error: e } = await SB.rpc('finaliza_entrega', { p_pedido: p.id, p_codigo: c });
+      if (e) toast('Não foi possível finalizar: ' + e.message);
+      else if (!certo) alert('Código errado. Confira com o cliente antes de finalizar.');
+      else toast('Pedido finalizado 💜');
+      return carregaPedidos();
     }
     const { error } = await SB.from('pedidos').update({ status: UI2DB(p, st) }).eq('id', p.id);
     if (error) toast('Não foi possível atualizar'); else toast(st === 'prep' ? 'Pedido em produção ✅' : st === 'saiu' ? 'Etapa atualizada 🛵' : 'Pedido finalizado 💜');

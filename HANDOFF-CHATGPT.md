@@ -2,7 +2,26 @@
 
 Repositório público: nada de senha, telefone ou dado de cliente aqui.
 
-## ACAI-M01, pagamentos (24/12/2026) — leia primeiro
+## ACAI-M01.PAG.2 (24/12/2026) — leia primeiro
+
+Mesma branch, não publicada. Responde à revisão das 09h35 na central.
+
+**Ordem para publicar (mudou, agora são três passos):**
+1. `20261224130000_pagamentos_conferidos.sql` (editada, ainda não aplicada). O site atual continua funcionando com ela.
+2. Publicar o servidor e o site novos, e recarregar o painel da loja.
+3. `20261224140000_trava_codigo_entrega.sql`. Só depois do passo 2: o painel antigo finaliza a entrega direto na tabela e seria recusado. A volta está escrita no próprio arquivo.
+
+- **Pedido antigo já pago, sem linha em `pagamentos`:** outro pagamento não toma o lugar do número original; vira `repetido` e pede conferência. Estorno do adicional não mexe no pedido; estorno do original marca estornado, ou passa a valer o outro se ele estiver aprovado. Nenhuma linha é inventada para trás: ela só nasce quando o Mercado Pago fala daquele pagamento.
+- **Pedido antigo já estornado que recebe outro pagamento:** `sem_historico`, só para conferência. O servidor anterior marcava estorno de qualquer pagamento, então o estado antigo não prova qual foi devolvido.
+- **Link de cartão:** só quem reserva (`reserva_link`) cria o link; os outros envios esperam por ele. Se a criação falhar, libera na hora; se quem reservou sumir, outro tenta depois de 30 segundos. Resta um caso: a conexão cair depois de o Mercado Pago criar e antes de responder. Esse link não chega a ninguém e vence com o pedido.
+- **Estorno parcial:** o pedido continua pago e aparece em "Pagamentos para conferir", com o valor devolvido. Avisa de novo se devolverem mais.
+- **Código de entrega:** conferido no banco (`finaliza_entrega`). Com a trava do passo 3, o painel não marca entregue direto, nem muda modo, código, valor ou número do pagamento. O código continua visível para a equipe no painel, como hoje; esconder é decisão da loja.
+
+**Testes:** 44 de 44. Sete defeitos colocados de propósito fizeram os testes certos falhar. Ensaio com 300 pedidos fictícios antigos: as duas migrações não mudaram nenhum, e o backup feito antes voltou igual.
+
+**Continua faltando:** telas no navegador, Supabase descartável (login, API e tempo real) e modo de teste do Mercado Pago. Contestação aberta (`in_mediation`) depois de aprovado não gera alerta; só o resultado dela gera.
+
+## ACAI-M01, pagamentos (24/12/2026)
 
 Branch `claude/acai-m01-pedido-unico`. Não publicada. **Tem migração**: `20261224130000_pagamentos_conferidos.sql`, não aplicada.
 
@@ -11,7 +30,7 @@ Branch `claude/acai-m01-pedido-unico`. Não publicada. **Tem migração**: `2026
 - **Um registro por pagamento** (`pagamentos`, pelo número do Mercado Pago). O banco trava o pedido e decide: vale, repetido, chegou depois do cancelamento, valor diferente, em análise, recusado ou estornado. Aviso repetido ou fora de ordem não muda nada.
 - **Aviso do Mercado Pago** só recebe 200 depois de gravado. Se falhar, recebe 500 e ele manda de novo.
 - **Antes de cancelar pelo prazo**, o servidor pergunta ao Mercado Pago. Sem resposta, espera o minuto seguinte. Cartão em análise não é cancelado.
-- **Cartão:** o link fica gravado no pedido e vence junto com ele. Envios juntos podem criar links a mais no Mercado Pago, mas só o primeiro gravado é entregue ao cliente.
+- **Cartão:** o link fica gravado no pedido e vence junto com ele. (Atualizado na PAG.2: só um envio cria o link.)
 - **Pago depois de cancelado:** o pedido não volta sozinho. Fica cancelado, com `pag_status = 'conferir'`.
 - **Painel:** cartão "Pagamentos para conferir", com "Aceitar o pedido" (só para o pago depois de cancelado) e "Já resolvi". Nada é estornado automaticamente.
 - **Reenvio:** pedido já pago responde que está pago; em análise ou pago depois de cancelado, o cliente é avisado para não pagar de novo.
@@ -24,8 +43,6 @@ Branch `claude/acai-m01-pedido-unico`. Não publicada. **Tem migração**: `2026
 - Ver o painel e o checkout na tela, em celular e computador. Nenhum dos dois foi aberto num navegador.
 - Repetir num Supabase descartável: aqui o banco é PostgreSQL de verdade, mas login, tempo real e a API do Supabase são imitados.
 - Conferir com o Mercado Pago em modo de teste: vencimento do link de cartão e a busca por pedido.
-- Código de entrega ainda é conferido no navegador da loja, não no servidor.
-- Estorno parcial fica anotado em `pagamentos.estornado`, sem alerta.
 
 ## ACAI-M01 (24/12/2026): pedido repetido não vira dois
 

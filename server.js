@@ -168,8 +168,14 @@ async function respostaDoPedido(ped) {
   }
   return resp;
 }
-// Dois envios juntos podem criar dois links no Mercado Pago, mas só o primeiro gravado é entregue; o outro ninguém recebe.
+// Só quem reserva cria o link no Mercado Pago. Os outros envios esperam por ele, para não sobrar link que aceite pagamento.
 async function criaLink(ped, total, notification_url, exp) {
+  for (let i = 0; !await grava(db.rpc('reserva_link', { p_pedido: ped.id })); i++) {
+    const { mp_link } = await pedidoJaFeito(ped.id);
+    if (mp_link) return mp_link;
+    if (i >= 24) throw new Error('link do cartão ainda não ficou pronto');
+    await new Promise(r => setTimeout(r, 250));
+  }
   const volta = `${PUBLIC_URL}/#pedido/${ped.token_acompanhamento}`;
   const pref = await mp('/checkout/preferences', {
     items: [{ title: `Açaideira pedido #${ped.codigo}`, quantity: 1, unit_price: total, currency_id: 'BRL' }],
@@ -178,6 +184,9 @@ async function criaLink(ped, total, notification_url, exp) {
     auto_return: PUBLIC_URL ? 'approved' : undefined,
     payment_methods: { excluded_payment_types: [{ id: 'ticket' }], installments: 1 },
     expires: true, expiration_date_to: dataMP(exp),
+  }).catch(async e => { // não deu: libera na hora para a próxima tentativa
+    await db.from('pedidos').update({ mp_link_em: null }).eq('id', ped.id).is('mp_link', null);
+    throw e;
   });
   await grava(db.from('pedidos').update({ mp_link: pref.init_point }).eq('id', ped.id).is('mp_link', null));
   return (await pedidoJaFeito(ped.id)).mp_link;
@@ -293,7 +302,7 @@ async function registraPagamento(pay) {
     p_mp_id: String(pay.id), p_pedido: pay.external_reference, p_status: pay.status,
     p_valor: Number(pay.transaction_amount), p_estornado: Number(pay.transaction_amount_refunded) || 0,
   }));
-  if (['repetido', 'cancelado', 'valor_diferente'].includes(situacao)) console.warn(`pagamento ${pay.id} precisa de conferência: ${situacao}`);
+  if (['repetido', 'cancelado', 'valor_diferente', 'sem_historico'].includes(situacao)) console.warn(`pagamento ${pay.id} precisa de conferência: ${situacao}`);
 }
 // Pergunta ao Mercado Pago por tudo o que existe deste pedido. Devolve se há pagamento em análise.
 async function conferePedido(ped) {

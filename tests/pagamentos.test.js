@@ -22,10 +22,19 @@ test('pagamentos', { skip: semBanco }, async t => {
   await t.test('cartão: cinco envios juntos e um reenvio entregam o mesmo link', async () => {
     mp.demoraDoLink = 400; // todos pedem o link antes de o primeiro ficar gravado
     const p = online(), rs = await Promise.all(Array.from({ length: 5 }, () => envia(p))), criados = mp.links.length; rs.push(await envia(p));
+    assert.equal(criados, 1, 'só um envio cria link no Mercado Pago');
     assert.equal(new Set(rs.map(r => r.corpo.linkPagamento)).size, 1); assert.ok(rs[0].corpo.linkPagamento);
     assert.equal(mp.links.length, criados, 'reenvio não cria outro link');
     assert.equal((await linhas('pedidos')).length, 1);
     assert.ok(mp.links.every(l => l.expires && l.expiration_date_to), 'o link vence junto com o pedido');
+  });
+  await t.test('cartão: quem reservou o link sumiu, outro envio cria depois de 30 segundos', async () => {
+    const p = online(); mp.falhar = 1; await envia(p);
+    await manda(`update pedidos set mp_link_em = clock_timestamp() - interval '31 seconds';`);
+    const r = await envia(p); assert.equal(r.codigo, 200); assert.ok(r.corpo.linkPagamento); assert.equal(mp.links.length, 1);
+    await manda(`update pedidos set mp_link = null, mp_link_em = clock_timestamp();`);
+    const { error, data } = await banco.cliente().rpc('reserva_link', { p_pedido: (await um()).id });
+    assert.equal(error, null); assert.equal(data, false, 'reserva recente não é tomada');
   });
   for (const tipo of ['pix_online', 'cartao_online']) {
     await t.test(`${tipo}: Mercado Pago fora do ar, a segunda tentativa aproveita o pedido`, async () => {
@@ -130,6 +139,77 @@ test('pagamentos', { skip: semBanco }, async t => {
     assert.deepEqual(await estado(), ['confirmado', 'pago']);
   });
 
+  // Pedido pago pelo servidor anterior: tem o número do pagamento e nenhuma linha em pagamentos
+  const antigo = async (pag = 'pago', status = 'confirmado') => {
+    const p = await novo(), x = mp.cria(p.id, p.total, 'approved');
+    await manda(`update pedidos set pag_status = '${pag}', status = '${status}', mp_payment_id = '${x.id}';`);
+    return [p, x];
+  };
+  await t.test('pedido antigo já pago: outro pagamento não toma o lugar do original e pede conferência', async () => {
+    const [p, x] = await antigo(), y = mp.cria(p.id, p.total, 'approved');
+    await Promise.all([avisa(y), avisa(y)]);
+    assert.deepEqual(await estado(), ['confirmado', 'pago']); assert.equal((await um()).mp_payment_id, String(x.id));
+    assert.deepEqual((await linhas('pagamentos')).map(g => [g.mp_id, g.situacao]), [[String(y.id), 'repetido']], 'nenhuma linha é inventada para o original');
+    await avisa(x); assert.deepEqual((await linhas('pagamentos')).map(g => g.situacao).sort(), ['repetido', 'valendo']);
+    assert.equal((await um()).mp_payment_id, String(x.id));
+  });
+  await t.test('pedido antigo já pago: devolver o adicional não mexe no pedido; devolver o original marca estornado', async () => {
+    const [p, x] = await antigo(), y = mp.cria(p.id, p.total, 'refunded');
+    await avisa(y); assert.deepEqual(await estado(), ['confirmado', 'pago']); assert.equal((await um()).mp_payment_id, String(x.id));
+    x.status = 'refunded'; await avisa(x); assert.deepEqual(await estado(), ['confirmado', 'estornado']);
+  });
+  await t.test('pedido antigo: original devolvido com outro pagamento aprovado, o pedido continua pago pelo outro', async () => {
+    const [p, x] = await antigo(), y = mp.cria(p.id, p.total, 'approved'); await avisa(y);
+    x.status = 'refunded'; await avisa(x);
+    assert.deepEqual(await estado(), ['confirmado', 'pago']); assert.equal((await um()).mp_payment_id, String(y.id));
+  });
+  await t.test('pedido antigo pago e depois cancelado: aviso repetido do original não vira alerta', async () => {
+    const [, x] = await antigo('pago', 'cancelado'); await avisa(x);
+    assert.deepEqual(await estado(), ['cancelado', 'pago']); assert.deepEqual(await situacoes(), ['valendo']);
+  });
+  await t.test('pedido antigo já estornado: outro pagamento pede conferência; o original aprovado volta a valer', async () => {
+    const [p, x] = await antigo('estornado'), y = mp.cria(p.id, p.total, 'approved'); await avisa(y);
+    assert.deepEqual(await estado(), ['confirmado', 'estornado']); assert.deepEqual(await situacoes(), ['sem_historico']); assert.equal((await um()).mp_payment_id, String(x.id));
+    await avisa(x); assert.deepEqual(await estado(), ['confirmado', 'pago'], 'o servidor antigo marcava estorno de qualquer pagamento');
+  });
+  await t.test('estorno parcial: pedido continua pago, a loja é avisada e avisada de novo se devolver mais', async () => {
+    const equipe = crypto.randomUUID();
+    await manda(`insert into auth.users values ('${equipe}'); insert into equipe (user_id, nome) values ('${equipe}', 'Atendente Teste');`);
+    const loja = banco.cliente({ papel: 'authenticated', usuario: equipe }), p = await novo(), x = mp.cria(p.id, p.total, 'approved');
+    const resolve = () => loja.rpc('resolve_pagamento', { p_mp_id: String(x.id), p_acao: 'resolvido' }), abertos = async () => (await linhas('pagamentos', `situacao = 'valendo' and estornado > 0 and resolvido_em is null`)).length;
+    await avisa(x); assert.ok((await resolve()).error, 'pagamento normal não tem o que resolver');
+    x.transaction_amount_refunded = 1; await avisa(x);
+    assert.deepEqual(await estado(), ['confirmado', 'pago']); assert.equal(await abertos(), 1);
+    assert.equal((await resolve()).error, null); await avisa(x); assert.equal(await abertos(), 0, 'o mesmo aviso não reabre');
+    x.transaction_amount_refunded = 2; await avisa(x); assert.equal(await abertos(), 1);
+  });
+
+  await t.test('entrega só termina com o código, conferido no banco, sem atalho pelo navegador', async () => {
+    const equipe = crypto.randomUUID(), estranho = crypto.randomUUID();
+    await manda(`insert into auth.users values ('${equipe}'), ('${estranho}'); insert into equipe (user_id, nome) values ('${equipe}', 'Atendente Teste');`);
+    await envia(pedido()); const p = await um(), como = (papel, usuario) => banco.cliente({ papel, usuario }), loja = como('authenticated', equipe);
+    const finaliza = (c, codigo) => c.rpc('finaliza_entrega', { p_pedido: p.id, p_codigo: codigo }), errado = p.codigo_entrega === '0000' ? '1111' : '0000';
+    assert.ok((await finaliza(loja, p.codigo_entrega)).error, 'ainda não saiu para entrega');
+    assert.equal((await loja.from('pedidos').update({ status: 'saiu' }).eq('id', p.id)).error, null, 'as outras etapas continuam como antes');
+    for (const c of [como('anon'), como('authenticated', estranho)]) assert.equal((await finaliza(c, p.codigo_entrega)).error.code, '42501');
+    assert.equal((await finaliza(loja, errado)).data, false); assert.equal((await finaliza(loja, null)).data, false);
+    for (const atalho of [{ status: 'entregue' }, { modo: 'retirada' }, { codigo_entrega: '0000' }, { total: 1 }, { mp_payment_id: '9' }])
+      assert.equal((await loja.from('pedidos').update(atalho).eq('id', p.id)).error.code, '42501', JSON.stringify(atalho));
+    assert.equal((await um()).status, 'saiu');
+    assert.equal((await finaliza(loja, ` ${p.codigo_entrega} `)).data, true); assert.equal((await um()).status, 'entregue');
+    assert.equal((await finaliza(loja, p.codigo_entrega)).data, true, 'dois toques não dão erro');
+    assert.equal(await manda(`select to_json(count(*)) from pedido_eventos where status_para = 'entregue' and autor = '${equipe}';`), 1);
+    await loja.from('pedidos').update({ status: 'saiu' }).eq('id', p.id); assert.equal((await um()).status, 'saiu', 'a loja ainda consegue voltar a etapa');
+  });
+  await t.test('retirada termina sem código, e a confirmação manual do pagamento continua', async () => {
+    const equipe = crypto.randomUUID();
+    await manda(`insert into auth.users values ('${equipe}'); insert into equipe (user_id, nome) values ('${equipe}', 'Atendente Teste');`);
+    const loja = banco.cliente({ papel: 'authenticated', usuario: equipe });
+    await envia(pedido({ modo: 'retirada', bairro: null, endereco: null, pagamento: 'cartao_online' })); const { id } = await um();
+    assert.equal((await loja.from('pedidos').update({ pag_status: 'pago', status: 'confirmado' }).eq('id', id)).error, null);
+    assert.equal((await loja.from('pedidos').update({ status: 'entregue' }).eq('id', id)).error, null); assert.deepEqual(await estado(), ['entregue', 'pago']);
+  });
+
   await t.test('permissões: visitante não vê nem mexe; equipe vê e decide; ninguém forja pagamento', async () => {
     const p = await novo(), equipe = crypto.randomUUID(), estranho = crypto.randomUUID();
     await manda(`insert into auth.users values ('${equipe}'), ('${estranho}'); insert into equipe (user_id, nome) values ('${equipe}', 'Atendente Teste'); update pedidos set status = 'cancelado';`);
@@ -142,6 +222,7 @@ test('pagamentos', { skip: semBanco }, async t => {
     for (const c of [como('anon'), loja]) {
       assert.equal((await c.rpc('registra_pagamento', { p_mp_id: '9', p_pedido: p.id, p_status: 'approved', p_valor: p.total })).error.code, '42501');
       assert.equal((await c.rpc('expira_pedido', { p_pedido: p.id })).error.code, '42501');
+      assert.equal((await c.rpc('reserva_link', { p_pedido: p.id })).error.code, '42501');
     }
     assert.equal((await como('anon').rpc('resolve_pagamento', resolve)).error.code, '42501');
     assert.equal((await como('authenticated', estranho).rpc('resolve_pagamento', resolve)).error.code, '42501');
