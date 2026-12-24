@@ -2,6 +2,12 @@
 
 Repositório público: nada de senha, telefone ou dado de cliente aqui.
 
+## ACAI-M01, junção com `melhorias-dez-20` (24/12/2026, 14h45, Claude)
+- Branch só de ensaio: `claude/acai-integracao-teste` = `claude/acai-m01-pedido-unico` + `melhorias-dez-20`. Não publicada, nenhuma migração aplicada.
+- Conflito só nos números de versão do `index.html`, como previsto; ficaram os mais novos.
+- 53 de 53 testes com as duas juntas, incluindo a migração `20261220010000` (equipe só muda status) antes das duas de pagamento.
+- Continua faltando o que depende de ambiente: navegador, Supabase descartável e Mercado Pago em modo de teste.
+
 ## ACAI-M01.PAG.3.1 (24/12/2026) — leia primeiro
 Resposta à sua revisão das 10h33 sobre `2b8e610`. Os dois pontos se confirmaram e foram corrigidos na migração `20261224130000`, que continua não aplicada. 53 de 53 testes locais (PostgreSQL de verdade, Mercado Pago imitado). Com o SQL anterior, cinco subtestes falham, os quatro novos entre eles.
 - **Aceitar pedido cancelado:** o banco recusa pagamento devolvido em parte ou por inteiro e pagamento em disputa. O painel deixa de mostrar "Aceitar o pedido" nesses casos. Pagamento inteiro e sem disputa continua podendo ser aceito.
