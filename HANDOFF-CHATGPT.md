@@ -13,5 +13,5 @@ Repositório público: nada de senha, telefone ou dado de cliente aqui.
 ### Falta
 - Ensaio com banco Supabase descartável, painel, mudança de status e código de entrega.
 - Ver o checkout em celular e computador.
-- Ao juntar com `melhorias-dez-20`: aquela branch também mexe na criação do pedido. O aviso à loja só pode sair na resposta 201 (pedido novo), nunca na 200 (repetido).
+- Ao juntar com `melhorias-dez-20`: há um conflito só, no número de versão do `online.js` dentro do `index.html`. Fica o número mais novo. O resto junta sozinho.
 - Publicar é merge na `main` e espera o sim do Paulo. Volta: deploy `9efcf01`.
