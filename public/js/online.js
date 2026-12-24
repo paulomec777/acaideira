@@ -39,8 +39,12 @@
     if (ck.pag === 'mp') return 'cartao_online';
     return { cartao: 'cartao_entrega', pix: 'pix_entrega', dinheiro: 'dinheiro' }[ck.local || 'cartao'];
   }
+  // Uma chave por tentativa: se a internet cair e a pessoa tocar de novo, a loja recebe um pedido só
+  let chave = null, enviando = false;
+  const novaChave = () => { const a = crypto.getRandomValues(new Uint8Array(16)), h = [...a].map(x => x.toString(16).padStart(2, '0')).join(''); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
   confirmar = async function () {
     if (!API) return _confirmar();
+    if (enviando) return;
     salvaCampos();
     const err = $id('f-err'), tel = (ck.tel || '').replace(/\D/g, '');
     const falta = [!ck.nome && 'seu nome', tel.length < 10 && 'um WhatsApp válido com DDD', ck.modo === 'entrega' && !ck.bairro && 'o bairro', ck.modo === 'entrega' && !ck.rua && 'rua e número'].filter(Boolean);
@@ -48,13 +52,15 @@
     const btn = document.querySelector('#dFoot .btn.verde'); if (btn) { btn.disabled = true; btn.textContent = 'Enviando…'; }
     try { localStorage.setItem('acaideira_cliente', JSON.stringify({ nome: ck.nome, tel: ck.tel, bairro: ck.bairro, rua: ck.rua, ref: ck.ref })); } catch (e) {}
     let r, j;
+    enviando = true; chave = chave || novaChave();
     try {
       r = await fetch('/api/pedidos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-        cliente: ck.nome, telefone: ck.tel, modo: ck.modo, bairro: ck.bairro, endereco: ck.rua, referencia: ck.ref, obs: ck.obs,
+        chave, cliente: ck.nome, telefone: ck.tel, modo: ck.modo, bairro: ck.bairro, endereco: ck.rua, referencia: ck.ref, obs: ck.obs,
         pagamento: codigoPagamento(), trocoPara: ck.trocov,
         itens: sacola.map(i => ({ qtd: i.qtd, nome: i.nome, det: i.det, ref: i.ref })) }) });
       j = await r.json();
-    } catch (e) { j = { erro: 'Sem conexão. Tente de novo.' }; }
+    } catch (e) { j = { erro: 'Sem conexão. Tente de novo.' }; } finally { enviando = false; }
+    if (r && (r.ok || r.status === 409)) chave = null; // entrou, ou foi recusado de vez: a próxima tentativa é outro pedido
     if (!r || !r.ok) { err.textContent = j.erro || 'Não foi possível enviar.'; err.style.display = 'block'; err.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (btn) { btn.disabled = false; btn.textContent = 'Enviar pedido'; } return; }
     try { const l = JSON.parse(localStorage.getItem('acaideira_meus') || '[]'); l.unshift({ t: j.token, c: j.codigo, d: Date.now() }); localStorage.setItem('acaideira_meus', JSON.stringify(l.slice(0, 10))); } catch (e) {}
     const resumoSacola = sacola.map(i => `${i.qtd}× ${i.nome}`).join(', ');

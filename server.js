@@ -105,10 +105,63 @@ app.get('/api/config', async (_req, res) => {
   } catch (e) { console.error(e); res.status(500).json({ erro: 'Não foi possível carregar a loja.' }); }
 });
 
+// Pedido repetido (clique duplo, internet que caiu no meio, reenvio): o aparelho manda uma chave por tentativa.
+// Chave + conteúdo viram o id do pedido, e o banco não aceita dois pedidos com o mesmo id. Sem migração.
+function idDaTentativa(b) {
+  const chave = typeof b.chave === 'string' ? b.chave : '';
+  if (!/^[0-9a-f-]{36}$/i.test(chave)) return null; // página antiga aberta no celular: segue como antes
+  const { chave: _fora, ...pedido } = b;
+  const h = crypto.createHash('sha256').update(chave.toLowerCase() + JSON.stringify(pedido)).digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+const CAMPOS_PEDIDO = 'id,codigo,cliente,total,token_acompanhamento,codigo_entrega,status,pagamento,mp_payment_id,criado_em';
+async function pedidoJaFeito(id) {
+  const { data, error } = await db.from('pedidos').select(CAMPOS_PEDIDO).eq('id', id).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+// Resposta para o cliente. Serve para o pedido novo e para o repetido, que recebe o mesmo código e o mesmo Pix.
+async function respostaDoPedido(ped) {
+  const total = Number(ped.total), codigo = ped.codigo;
+  const resp = { codigo, total, token: ped.token_acompanhamento, codigoEntrega: ped.codigo_entrega, status: ped.status };
+  if (!MP_ACCESS_TOKEN || ped.status !== 'aguardando_pagamento') return resp;
+  const notification_url = PUBLIC_URL ? `${PUBLIC_URL}/api/mp/webhook` : undefined;
+  if (ped.pagamento === 'pix_online') {
+    const exp = new Date(new Date(ped.criado_em).getTime() + Number(PIX_MINUTOS) * 60000);
+    const pay = ped.mp_payment_id ? await mp(`/v1/payments/${ped.mp_payment_id}`) : await mp('/v1/payments', {
+      transaction_amount: total, payment_method_id: 'pix', description: `Açaideira pedido #${codigo}`,
+      external_reference: ped.id, notification_url, date_of_expiration: exp.toISOString().replace('Z', '-00:00'),
+      payer: { email: `cliente+${codigo}@acaideira.app`, first_name: ped.cliente.split(' ')[0] },
+    }, ped.id);
+    if (!ped.mp_payment_id) await db.from('pedidos').update({ mp_payment_id: String(pay.id) }).eq('id', ped.id);
+    const tx = pay.point_of_interaction?.transaction_data || {};
+    resp.pix = { copiaECola: tx.qr_code, qrBase64: tx.qr_code_base64, expiraEm: exp.toISOString() };
+  } else if (ped.pagamento === 'cartao_online') {
+    const volta = `${PUBLIC_URL}/#pedido/${ped.token_acompanhamento}`;
+    const pref = await mp('/checkout/preferences', {
+      items: [{ title: `Açaideira pedido #${codigo}`, quantity: 1, unit_price: total, currency_id: 'BRL' }],
+      external_reference: ped.id, notification_url,
+      back_urls: PUBLIC_URL ? { success: volta, pending: volta, failure: volta } : undefined,
+      auto_return: PUBLIC_URL ? 'approved' : undefined,
+      payment_methods: { excluded_payment_types: [{ id: 'ticket' }], installments: 1 },
+    });
+    resp.linkPagamento = pref.init_point;
+  }
+  return resp;
+}
+async function respondeRepetido(res, ped) {
+  if (ped.status === 'cancelado') return res.status(409).json({ erro: 'Esse pedido foi cancelado. Toque em enviar de novo para fazer outro.' });
+  return res.status(200).json(await respostaDoPedido(ped));
+}
+
 const PAGAMENTOS = ['pix_online', 'cartao_online', 'pix_entrega', 'cartao_entrega', 'dinheiro'];
 app.post('/api/pedidos', limitePedidos, async (req, res) => {
   try {
     const b = req.body || {};
+    const id = idDaTentativa(b);
+    // Antes de conferir a loja: se o pedido já entrou, a resposta é ele mesmo, ainda que a loja tenha fechado agora
+    const feito = id && await pedidoJaFeito(id);
+    if (feito) return await respondeRepetido(res, feito);
     const { cfg, bairros, esgotados } = await lerConfig();
     const erros = [];
     if (!lojaAberta(cfg)) return res.status(409).json({ erro: 'A loja está fechada agora. Confira nosso horário.' });
@@ -144,38 +197,18 @@ app.post('/api/pedidos', limitePedidos, async (req, res) => {
     const codigo = String(Date.now()).slice(-5) + crypto.randomInt(10);
     const troco = pagamento === 'dinheiro' && b.trocoPara ? Number(String(b.trocoPara).replace(',', '.')) || null : null;
     const { data: ped, error } = await db.from('pedidos').insert({
-      codigo, cliente, telefone, modo, bairro, endereco, referencia: so(b.referencia, 120) || null, obs: so(b.obs, 300) || null,
+      ...(id ? { id } : {}), codigo, cliente, telefone, modo, bairro, endereco, referencia: so(b.referencia, 120) || null, obs: so(b.obs, 300) || null,
       itens, subtotal, taxa, total, pagamento, troco_para: troco,
       pag_status: online ? 'pendente' : 'na_entrega',
       status: online && MP_ACCESS_TOKEN ? 'aguardando_pagamento' : 'confirmado',
-    }).select('id,codigo,total,token_acompanhamento,codigo_entrega,status').single();
-    if (error) throw error;
-
-    const resp = { codigo: ped.codigo, total: Number(ped.total), token: ped.token_acompanhamento, codigoEntrega: ped.codigo_entrega, status: ped.status };
-    if (online && MP_ACCESS_TOKEN) {
-      const notification_url = PUBLIC_URL ? `${PUBLIC_URL}/api/mp/webhook` : undefined;
-      if (pagamento === 'pix_online') {
-        const exp = new Date(Date.now() + Number(PIX_MINUTOS) * 60000);
-        const pay = await mp('/v1/payments', {
-          transaction_amount: total, payment_method_id: 'pix', description: `Açaideira pedido #${codigo}`,
-          external_reference: ped.id, notification_url, date_of_expiration: exp.toISOString().replace('Z', '-00:00'),
-          payer: { email: `cliente+${codigo}@acaideira.app`, first_name: cliente.split(' ')[0] },
-        }, ped.id);
-        await db.from('pedidos').update({ mp_payment_id: String(pay.id) }).eq('id', ped.id);
-        const tx = pay.point_of_interaction?.transaction_data || {};
-        resp.pix = { copiaECola: tx.qr_code, qrBase64: tx.qr_code_base64, expiraEm: exp.toISOString() };
-      } else {
-        const pref = await mp('/checkout/preferences', {
-          items: [{ title: `Açaideira pedido #${codigo}`, quantity: 1, unit_price: total, currency_id: 'BRL' }],
-          external_reference: ped.id, notification_url,
-          back_urls: PUBLIC_URL ? { success: `${PUBLIC_URL}/#pedido/${ped.token_acompanhamento}`, pending: `${PUBLIC_URL}/#pedido/${ped.token_acompanhamento}`, failure: `${PUBLIC_URL}/#pedido/${ped.token_acompanhamento}` } : undefined,
-          auto_return: PUBLIC_URL ? 'approved' : undefined,
-          payment_methods: { excluded_payment_types: [{ id: 'ticket' }], installments: 1 },
-        });
-        resp.linkPagamento = pref.init_point;
-      }
+    }).select(CAMPOS_PEDIDO).single();
+    if (error) {
+      // Dois toques ao mesmo tempo: o outro gravou primeiro, então este devolve o pedido dele
+      const outro = id && error.code === '23505' && await pedidoJaFeito(id);
+      if (outro) return await respondeRepetido(res, outro);
+      throw error;
     }
-    res.status(201).json(resp);
+    res.status(201).json(await respostaDoPedido(ped));
   } catch (e) { console.error(e); res.status(500).json({ erro: 'Não conseguimos registrar o pedido. Tente de novo ou chame no WhatsApp.' }); }
 });
 
