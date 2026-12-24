@@ -1,15 +1,27 @@
 // Açaideira — modo online (servidor + banco de dados).
 // Quando o site roda no servidor (Railway), este arquivo liga: pedidos gravados no banco,
 // Pix/cartão pelo Mercado Pago, acompanhamento do pedido e painel da loja em tempo real.
-// Sem servidor (ex.: arquivo aberto direto), o site continua no modo WhatsApp.
+// Só com o arquivo aberto direto no computador (demonstração) o site usa o modo WhatsApp com taxas de exemplo.
+// Hospedado, enquanto a configuração da loja não chega, ninguém fecha pedido: as taxas da página são exemplos.
 (function () {
   let API = null, SB = null, sessao = null, canal = null;
   const $id = id => document.getElementById(id);
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ---------- 1. Configuração da loja vinda do banco ----------
-  fetch('/api/config').then(r => r.ok ? r.json() : null).then(c => {
-    if (!c) return;
+  const HOSPEDADO = /^https?:$/.test(location.protocol) && !/claude|anthropic/.test(location.hostname);
+  let loja = HOSPEDADO ? 'carregando' : 'demo', tLoja = null; // carregando | erro | ok | demo
+  const numero = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  const configBoa = c => !!c && numero(c.pedidoMinimo) && typeof c.aberto === 'boolean' && Array.isArray(c.esgotados) && Array.isArray(c.bairros) && c.bairros.every(b => b && b.n && numero(b.t));
+  async function buscaLoja() {
+    clearTimeout(tLoja);
+    let c = null; try { const r = await fetch('/api/config', { cache: 'no-store' }); c = r.ok ? await r.json() : null; } catch (e) {}
+    if (loja === 'ok') return;
+    if (configBoa(c)) { loja = 'ok'; aplicaLoja(c); } else { loja = 'erro'; tLoja = setTimeout(buscaLoja, 15000); }
+    if (noAviso) telaCheckout(); // a pessoa está esperando nesta tela: atualiza sozinha
+  }
+  if (HOSPEDADO) buscaLoja();
+  function aplicaLoja(c) {
     API = c; window.API_ONLINE = c;
     LOJA.whats = c.whatsapp; LOJA.tempoEntrega = c.tempoEntrega; LOJA.tempoRetirada = c.tempoRetirada; LOJA.pedidoMinimo = c.pedidoMinimo;
     BAIRROS.splice(0, BAIRROS.length, ...c.bairros);
@@ -17,11 +29,29 @@
     if (st) { st.textContent = c.aberto ? 'Aberto agora' : 'Fechado agora'; st.classList.toggle('aberto', c.aberto); st.classList.toggle('fechado', !c.aberto); }
     document.querySelectorAll('.area-loja').forEach(a => a.style.display = '');
     rotaOnline(); if (location.hash === '#painel') entraPainel();
-  }).catch(() => {});
+  }
+
+  // Tela no lugar do checkout enquanto a loja não respondeu. O WhatsApp aqui é só conversa: não leva pedido, taxa nem total.
+  let noAviso = false;
+  function avisoLoja() {
+    noAviso = true;
+    const esperando = loja === 'carregando';
+    $id('dTitulo').textContent = 'Finalizar pedido';
+    $id('dBody').innerHTML = `<div class="ok"><h3>${esperando ? 'Carregando taxas e horário…' : 'Não consegui carregar as taxas agora'}</h3>
+      <p class="ok-p">${esperando ? 'Só um instante.' : 'Sua sacola está guardada e nada foi enviado. Esta tela tenta de novo sozinha.'}</p></div>`;
+    $id('dFoot').innerHTML = esperando ? '' : `<button class="btn" type="button" id="tentaLoja">Tentar agora</button>
+      <a class="btn sec" style="margin-top:8px" target="_blank" rel="noopener" href="https://wa.me/${LOJA.whats}?text=${encodeURIComponent('Oi! O site não carregou as taxas. Vocês estão atendendo e qual é a taxa para o meu bairro?')}">Perguntar à loja no WhatsApp</a>`;
+    const b = $id('tentaLoja'); if (b) b.onclick = () => { loja = 'carregando'; avisoLoja(); buscaLoja(); };
+  }
+  const _telaSacola = telaSacola, _fechar = fechar;
+  telaSacola = function () { noAviso = false; _telaSacola(); };
+  fechar = function () { noAviso = false; _fechar(); };
 
   // ---------- 2. Checkout gravando no banco ----------
   const _telaCheckout = telaCheckout, _confirmar = confirmar;
   telaCheckout = function () {
+    if (loja === 'carregando' || loja === 'erro') return avisoLoja();
+    noAviso = false;
     _telaCheckout();
     if (!API) return;
     const av = document.querySelector('#dBody .aviso');
@@ -53,7 +83,8 @@
   function esqueceTentativa() { tentativa = null; try { localStorage.removeItem(TENTATIVA); } catch (e) {} }
   const novaChave = () => { const a = crypto.getRandomValues(new Uint8Array(16)), h = [...a].map(x => x.toString(16).padStart(2, '0')).join(''); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
   confirmar = async function () {
-    if (!API) return _confirmar();
+    if (loja === 'demo') return _confirmar();
+    if (!API) return avisoLoja();
     if (enviando) return;
     salvaCampos();
     const err = $id('f-err'), tel = (ck.tel || '').replace(/\D/g, '');
