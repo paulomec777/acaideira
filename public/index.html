@@ -999,7 +999,7 @@ select.al-chip{appearance:auto;color:#fff;background:#2a1846}
 
 <script src="js/icones.js?v=20261217"></script>
 <script src="js/qrcode.js"></script>
-<script src="js/catalogo.js"></script>
+<script src="js/catalogo.js?v=20261224"></script>
 <script>
 // ====== CARDÁPIO REAL (Açaídeiras) ======
 const selTam=PRONTOS.map(()=>0);
@@ -1352,9 +1352,11 @@ function msgs(p){const n=p.cliente.split(' ')[0],ent=p.modo==='entrega';return{
   pronto:`${n}, seu pedido #${p.num} está pronto! 🏪 Pode vir buscar na Açaideira: ${endLoja}.`,
   obrigado:`Obrigado pela preferência, ${n}! 💜 Se curtiu, posta e marca a gente no Instagram @acaideira.sorvete.acai 📸 #MONTEDOSEUJEITO`}}
 function btnZap(p,k,txt,cls,prox){return `<a class="al-b ${cls||''}" href="${zap(p.tel,msgs(p)[k])}" target="_blank" rel="noopener" onclick="${prox?`setTimeout(()=>mov('${p.num}','${prox}'),300)`:''}">${txt}</a>`}
+// O que o cliente digitou aparece no painel como texto, nunca como código da página
+const txt=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function cardPed(p){
   const ent=p.modo==='entrega',min=Math.round((Date.now()-p.hora)/60000),atras=p.st!=='fim'&&min>=(ent?45:20);
-  const pagPill=`<span class="al-pill ${/QR do site/i.test(pagLabel(p))?'ok':cobraNaHora(p)?'cobrar':'aguarda'}">${/QR do site/i.test(pagLabel(p))?'💰 Pix (conferir comprovante)':cobraNaHora(p)?'💵 Cobrar: '+pagLabel(p):'⏳ '+pagLabel(p)}</span>`;
+  const pagPill=`<span class="al-pill ${/QR do site/i.test(pagLabel(p))?'ok':cobraNaHora(p)?'cobrar':'aguarda'}">${/QR do site/i.test(pagLabel(p))?'💰 Pix (conferir comprovante)':cobraNaHora(p)?'💵 Cobrar: '+txt(pagLabel(p)):'⏳ '+txt(pagLabel(p))}</span>`;
   let acoes='';
   if(p.st==='novo'){acoes=btnZap(p,'aceitar','✅ Aceitar e avisar','prim','prep');
     if(/^Pix/i.test(pagLabel(p))&&!/QR do site/i.test(pagLabel(p)))acoes+=btnZap(p,'pix','⚡ Enviar chave Pix');
@@ -1364,11 +1366,11 @@ function cardPed(p){
   const mapa=ent?`<a class="al-mini" target="_blank" rel="noopener" href="https://www.google.com/maps/search/${encodeURIComponent((p.rua||'')+', '+(p.bairro||'')+', Novo Gama - GO')}">🗺 Mapa</a>`:'';
   return `<div class="al-ped ${atras?'atras':''}">
    <div class="al-ph"><b>#${p.num}</b><span class="al-tempo">${p.hora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})} · há ${min} min${atras?' ⚠️':''}</span></div>
-   <div class="al-cli">${p.cliente}<b>${brl(p.total)}</b></div>
-   <div class="al-mod">${ent?`🛵 <b>Entrega</b> · ${p.bairro||''}<br><span>📍 ${p.rua||''}${p.ref?' · '+p.ref:''}</span>`:'🏪 <b>Retirada na loja</b>'}</div>
+   <div class="al-cli">${txt(p.cliente)}<b>${brl(p.total)}</b></div>
+   <div class="al-mod">${ent?`🛵 <b>Entrega</b> · ${txt(p.bairro)}<br><span>📍 ${txt(p.rua)}${p.ref?' · '+txt(p.ref):''}</span>`:'🏪 <b>Retirada na loja</b>'}</div>
    ${pagPill}
-   <ul class="al-itens">${p.itens.map(i=>`<li><b>${i.qtd}× ${i.nome}</b>${i.det?`<span>${i.det}</span>`:''}</li>`).join('')}</ul>
-   ${p.obs?`<div class="al-obsp">📝 ${p.obs}</div>`:''}
+   <ul class="al-itens">${p.itens.map(i=>`<li><b>${Number(i.qtd)||1}× ${txt(i.nome)}</b>${i.det?`<span>${txt(i.det)}</span>`:''}</li>`).join('')}</ul>
+   ${p.obs?`<div class="al-obsp">📝 ${txt(p.obs)}</div>`:''}
    <div class="al-acts">${acoes}</div>
    <div class="al-minis"><a class="al-mini" target="_blank" rel="noopener" href="${zap(p.tel,'')}">💬 WhatsApp</a>${mapa}${p.st!=='fim'?`<button class="al-mini" onclick="voltaPed('${p.num}')">↩ Voltar etapa</button><button class="al-mini" onclick="cancelaPed('${p.num}')">✕ Cancelar</button>`:''}</div></div>`}
 function renderPainel(){
@@ -1380,9 +1382,9 @@ function renderPainel(){
   $('k-ped').textContent=fim.length;$('k-fat').textContent=brl(fat);$('k-tm').textContent=brl(fim.length?fat/fim.length:0);
   $('k-er').textContent=fim.filter(p=>p.modo==='entrega').length+' / '+fim.filter(p=>p.modo!=='entrega').length;
   const pg={};fim.forEach(p=>{const k=pagLabel(p).replace(/\s*\(.*\)/,'');pg[k]=(pg[k]||0)+p.total});
-  $('r-pag').innerHTML=Object.entries(pg).map(([k,v])=>`<div class="al-lin"><span>${k}</span><b>${brl(v)}</b></div>`).join('')||'<div class="al-vazio">Finalize pedidos para ver aqui</div>';
+  $('r-pag').innerHTML=Object.entries(pg).map(([k,v])=>`<div class="al-lin"><span>${txt(k)}</span><b>${brl(v)}</b></div>`).join('')||'<div class="al-vazio">Finalize pedidos para ver aqui</div>';
   const top={};fim.forEach(p=>p.itens.forEach(i=>{const k=i.nome.replace(/\s+\d+\s*ml.*$/i,'');top[k]=(top[k]||0)+i.qtd}));
-  $('r-top').innerHTML=Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,v],i)=>`<div class="al-lin"><span>${i+1}º ${k}</span><b>${v}</b></div>`).join('')||'<div class="al-vazio">—</div>';
+  $('r-top').innerHTML=Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,v],i)=>`<div class="al-lin"><span>${i+1}º ${txt(k)}</span><b>${v}</b></div>`).join('')||'<div class="al-vazio">—</div>';
   $('l-msgs').innerHTML=MSGS_GERAIS.map((m,i)=>`<div class="al-card al-msg"><h4>${m[0]}</h4><p>${m[1].replace(/\n/g,'<br>')}</p><button class="al-b" onclick="copiarMsg(${i})">📋 Copiar</button></div>`).join('');
   $('al-data').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'});
   if(localStorage.getItem('acaideira_guia')==='off')$('al-guia').style.display='none';

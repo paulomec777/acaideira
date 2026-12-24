@@ -40,7 +40,17 @@
     return { cartao: 'cartao_entrega', pix: 'pix_entrega', dinheiro: 'dinheiro' }[ck.local || 'cartao'];
   }
   // Uma chave por tentativa: se a internet cair e a pessoa tocar de novo, a loja recebe um pedido só
-  let chave = null, enviando = false;
+  // Fica guardada no aparelho por 20 minutos, para valer também se a página recarregar. É só um número sorteado, sem dado da pessoa.
+  let enviando = false;
+  const TENTATIVA = 'acaideira_tentativa', VALE = 20 * 60000;
+  let tentativa = null;
+  try { tentativa = JSON.parse(localStorage.getItem(TENTATIVA) || 'null'); } catch (e) {}
+  function chaveDaTentativa() {
+    if (!tentativa || typeof tentativa.k !== 'string' || !(Date.now() - tentativa.d < VALE)) tentativa = { k: novaChave(), d: Date.now() };
+    try { localStorage.setItem(TENTATIVA, JSON.stringify(tentativa)); } catch (e) {}
+    return tentativa.k;
+  }
+  function esqueceTentativa() { tentativa = null; try { localStorage.removeItem(TENTATIVA); } catch (e) {} }
   const novaChave = () => { const a = crypto.getRandomValues(new Uint8Array(16)), h = [...a].map(x => x.toString(16).padStart(2, '0')).join(''); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
   confirmar = async function () {
     if (!API) return _confirmar();
@@ -52,7 +62,7 @@
     const btn = document.querySelector('#dFoot .btn.verde'); if (btn) { btn.disabled = true; btn.textContent = 'Enviando…'; }
     try { localStorage.setItem('acaideira_cliente', JSON.stringify({ nome: ck.nome, tel: ck.tel, bairro: ck.bairro, rua: ck.rua, ref: ck.ref })); } catch (e) {}
     let r, j;
-    enviando = true; chave = chave || novaChave();
+    enviando = true; const chave = chaveDaTentativa();
     try {
       r = await fetch('/api/pedidos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         chave, cliente: ck.nome, telefone: ck.tel, modo: ck.modo, bairro: ck.bairro, endereco: ck.rua, referencia: ck.ref, obs: ck.obs,
@@ -60,7 +70,7 @@
         itens: sacola.map(i => ({ qtd: i.qtd, nome: i.nome, det: i.det, ref: i.ref })) }) });
       j = await r.json();
     } catch (e) { j = { erro: 'Sem conexão. Tente de novo.' }; } finally { enviando = false; }
-    if (r && (r.ok || r.status === 409)) chave = null; // entrou, ou foi recusado de vez: a próxima tentativa é outro pedido
+    if (r && (r.ok || r.status === 409)) esqueceTentativa(); // entrou, ou foi recusado de vez: a próxima tentativa é outro pedido
     if (!r || !r.ok) { err.textContent = j.erro || 'Não foi possível enviar.'; err.style.display = 'block'; err.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (btn) { btn.disabled = false; btn.textContent = 'Enviar pedido'; } return; }
     try { const l = JSON.parse(localStorage.getItem('acaideira_meus') || '[]'); l.unshift({ t: j.token, c: j.codigo, d: Date.now() }); localStorage.setItem('acaideira_meus', JSON.stringify(l.slice(0, 10))); } catch (e) {}
     const resumoSacola = sacola.map(i => `${i.qtd}× ${i.nome}`).join(', ');
@@ -72,13 +82,15 @@
         ${j.pix.qrBase64 ? `<img class="qrimg" src="data:image/png;base64,${j.pix.qrBase64}" alt="QR Code Pix">` : ''}
         <div class="pixval">${brl(j.total)}</div>
         <button class="btn sec" type="button" id="copiaPix">${ICO.copiar}Copiar código Pix (copia e cola)</button>
-        <small class="pixnome">O código vale ${Math.round((new Date(j.pix.expiraEm) - Date.now()) / 60000)} minutos. Quando o pagamento cair, seu pedido é confirmado <b>sozinho</b>.</small></div>`;
+        <small class="pixnome">O código vale ${Math.max(1, Math.round((new Date(j.pix.expiraEm) - Date.now()) / 60000))} min. Quando o pagamento cair, seu pedido é confirmado <b>sozinho</b>.</small></div>`;
     } else if (j.linkPagamento) {
       html += `<div class="pix"><b>Pague com cartão para confirmar</b><div class="pixval">${brl(j.total)}</div>
         <a class="btn verde" href="${esc(j.linkPagamento)}" target="_blank" rel="noopener">${ICO.cartao}Pagar no Mercado Pago</a>
         <small class="pixnome">Página segura do Mercado Pago. Seu pedido é confirmado assim que o pagamento for aprovado.</small></div>`;
+    } else if (j.emAnalise) {
+      html += `<div class="ok"><h3>Pagamento em análise</h3><p class="ok-p">Não pague de novo. Quando o Mercado Pago aprovar, seu pedido é confirmado sozinho.</p></div>`;
     } else {
-      html += `<div class="ok"><div class="big">${ICO.coracao}</div><h3>Pedido recebido!</h3><p class="ok-p">${ck.pag === 'pix' || ck.pag === 'mp' ? 'A loja vai te enviar o pagamento no WhatsApp.' : 'A loja já está com seu pedido.'} ${ck.modo === 'entrega' ? 'Previsão: ' + LOJA.tempoEntrega + '.' : 'Fica pronto em cerca de ' + LOJA.tempoRetirada + '.'}</p></div>`;
+      html += `<div class="ok"><div class="big">${ICO.coracao}</div><h3>${j.pago ? 'Pagamento confirmado!' : 'Pedido recebido!'}</h3><p class="ok-p">${(ck.pag === 'pix' || ck.pag === 'mp') && !API.pagamentoOnline ? 'A loja vai te enviar o pagamento no WhatsApp.' : 'A loja já está com seu pedido.'} ${ck.modo === 'entrega' ? 'Previsão: ' + LOJA.tempoEntrega + '.' : 'Fica pronto em cerca de ' + LOJA.tempoRetirada + '.'}</p></div>`;
     }
     if (ck.modo === 'entrega') html += `<div class="aviso">${ICO.cadeado}Seu <b>código de entrega</b> é <b style="font-size:18px">${esc(j.codigoEntrega)}</b>. Informe ao motoboy quando ele chegar.</div>`;
     html += `<div class="revisao"><div class="rv-h">Seu pedido</div><div class="rv-p">${esc(resumoSacola)}</div><div class="rv-i tot"><span>Total</span><b>${brl(j.total)}</b></div></div>`;
@@ -104,7 +116,7 @@
       const atual = p.status === 'pronto' && ent ? 'saiu' : p.status;
       const ia = lista.findIndex(e => e[0] === atual);
       $id('ac-box').innerHTML = p.status === 'cancelado'
-        ? `<div class="al-card"><h4>Pedido #${esc(p.codigo)} cancelado</h4><p>${p.pag_status === 'expirado' ? 'O Pix não foi pago no prazo.' : 'Fale com a loja se tiver dúvidas.'}</p></div>`
+        ? `<div class="al-card"><h4>Pedido #${esc(p.codigo)} cancelado</h4><p>${p.pag_status === 'expirado' ? 'O pagamento não foi feito no prazo.' : p.pag_status === 'conferir' ? 'Recebemos seu pagamento depois do cancelamento. A loja vai conferir. Não pague de novo e fale com a loja.' : p.pag_status === 'estornado' ? 'O pagamento foi devolvido.' : 'Fale com a loja se tiver dúvidas.'}</p></div>`
         : `<span class="al-kick">ACOMPANHE SEU PEDIDO</span><h2 class="al-tit">Pedido #${esc(p.codigo)}</h2>
           <div class="ac-steps">${lista.map((e, i) => `<div class="ac-st ${i < ia ? 'feito' : i === ia ? 'agora' : ''}"><b>${e[2]}</b><span>${e[1]}</span></div>`).join('')}</div>
           ${ent && p.status !== 'entregue' ? `<div class="al-card ac-cod">🔐 Código de entrega: <b>${esc(p.codigo_entrega)}</b><small>Informe ao motoboy. Só ele finaliza a entrega com este código.</small></div>` : ''}
@@ -129,6 +141,7 @@
     if (r.modo === 'retirada') pagTxt = pagTxt.replace('na entrega', 'na loja');
     if (r.pagamento === 'dinheiro' && r.troco_para) pagTxt += ` (troco para R$ ${Number(r.troco_para).toFixed(2).replace('.', ',')})`;
     if (r.pag_status === 'pago') pagTxt = (r.pagamento === 'pix_online' ? 'Pix' : 'Cartão') + ' — pago pelo QR do site';
+    if (r.pag_status === 'estornado') pagTxt = 'Pagamento online DEVOLVIDO ao cliente';
     return { id: r.id, num: r.codigo, cliente: r.cliente, tel: r.telefone, modo: r.modo, bairro: r.bairro, rua: r.endereco, ref: r.referencia, obs: r.obs,
       itens: r.itens, total: Number(r.total), pagTxt, st: DB2UI[r.status] || 'novo', db: r, hora: new Date(r.criado_em) };
   }
@@ -141,6 +154,28 @@
     if (pedidos.some(p => p.db.status === 'confirmado' && !antes.has(p.id)) && antes.size + 1 > 0 && carregaPedidos.ja) alerta();
     carregaPedidos.ja = true;
     renderPainel();
+    carregaConferir();
+  }
+  // Pagamentos que alguém da loja precisa olhar: pagou duas vezes, pagou depois do cancelamento ou o valor não bate
+  const CONFERIR = {
+    repetido: 'Pagou de novo um pedido que já estava pago. Devolva este pagamento no Mercado Pago.',
+    cancelado: 'O pagamento chegou depois que o pedido foi cancelado. Aceite o pedido ou devolva o dinheiro no Mercado Pago.',
+    valor_diferente: 'O valor pago é diferente do total do pedido. Confira no Mercado Pago.' };
+  async function carregaConferir() {
+    const { data, error } = await SB.from('pagamentos').select('mp_id,valor,situacao,pedidos(codigo,cliente,total)').in('situacao', Object.keys(CONFERIR)).is('resolvido_em', null).order('criado_em');
+    let box = $id('al-conferir');
+    if (error || !data.length) { box?.remove(); return; }
+    if (!box) { box = document.createElement('div'); box.id = 'al-conferir'; box.className = 'al-card'; $id('tab-pedidos').prepend(box); }
+    box.innerHTML = '<h4>⚠️ Pagamentos para conferir</h4>' + data.map(g => `<div class="al-conf"><p><b>Pedido #${esc(g.pedidos.codigo)}</b> · ${esc(g.pedidos.cliente)} · pagou ${brl(Number(g.valor))}</p>
+      <p>${CONFERIR[g.situacao]}<br><small>Número do pagamento: ${esc(g.mp_id)}</small></p>
+      <div class="al-acts">${g.situacao === 'cancelado' ? `<button class="al-b prim" data-pag="${esc(g.mp_id)}" data-acao="aceitar">Aceitar o pedido</button>` : ''}<button class="al-b" data-pag="${esc(g.mp_id)}" data-acao="resolvido">Já resolvi</button></div></div>`).join('');
+    box.querySelectorAll('[data-pag]').forEach(b => b.onclick = async () => {
+      if (!confirm(b.dataset.acao === 'aceitar' ? 'Aceitar o pedido? Ele volta para a lista de novos, já pago.' : 'Você já devolveu ou combinou com o cliente? O aviso vai sumir daqui.')) return;
+      b.disabled = true;
+      const { error: e } = await SB.rpc('resolve_pagamento', { p_mp_id: b.dataset.pag, p_acao: b.dataset.acao });
+      if (e) { toast('Não deu certo: ' + e.message); b.disabled = false; return; }
+      carregaPedidos();
+    });
   }
   const _renderPainel = renderPainel;
   renderPainel = function () {
@@ -189,8 +224,8 @@
   const _cancela = cancelaPed;
   cancelaPed = async function (n) {
     if (!API || !SB) return _cancela(n);
-    if (!confirm('Cancelar o pedido #' + n + '?')) return;
     const p = pedidos.find(x => String(x.num) === String(n));
+    if (!confirm('Cancelar o pedido #' + n + '?' + (p.db.pag_status === 'pago' ? ' Ele já está pago: a devolução do dinheiro é feita por você no Mercado Pago.' : ''))) return;
     await SB.from('pedidos').update({ status: 'cancelado' }).eq('id', p.id); carregaPedidos(); toast('Pedido cancelado');
   };
   window.confirmaManual = async function (id) {
@@ -242,7 +277,7 @@
     document.querySelectorAll('.al-acoes,#al-guia').forEach(e => e.style.display = 'none');
     document.querySelectorAll('#tab-resumo .al-sec').forEach(e => e.style.display = 'none');
     await carregaPedidos();
-    if (!canal) canal = SB.channel('pedidos-loja').on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, () => carregaPedidos()).subscribe();
+    if (!canal) canal = SB.channel('pedidos-loja').on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, () => carregaPedidos()).on('postgres_changes', { event: '*', schema: 'public', table: 'pagamentos' }, () => carregaConferir()).subscribe();
   }
   window.sairLoja = async () => { await SB.auth.signOut(); location.reload(); };
   const _rota = rota;

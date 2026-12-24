@@ -2,16 +2,40 @@
 
 Repositório público: nada de senha, telefone ou dado de cliente aqui.
 
+## ACAI-M01, pagamentos (24/12/2026) — leia primeiro
+
+Branch `claude/acai-m01-pedido-unico`. Não publicada. **Tem migração**: `20261224130000_pagamentos_conferidos.sql`, não aplicada.
+
+**Ordem para publicar:** primeiro a migração, depois o servidor. O servidor novo não funciona sem ela; o servidor atual continua funcionando com ela. Voltar é só voltar o deploy.
+
+- **Um registro por pagamento** (`pagamentos`, pelo número do Mercado Pago). O banco trava o pedido e decide: vale, repetido, chegou depois do cancelamento, valor diferente, em análise, recusado ou estornado. Aviso repetido ou fora de ordem não muda nada.
+- **Aviso do Mercado Pago** só recebe 200 depois de gravado. Se falhar, recebe 500 e ele manda de novo.
+- **Antes de cancelar pelo prazo**, o servidor pergunta ao Mercado Pago. Sem resposta, espera o minuto seguinte. Cartão em análise não é cancelado.
+- **Cartão:** o link fica gravado no pedido e vence junto com ele. Envios juntos podem criar links a mais no Mercado Pago, mas só o primeiro gravado é entregue ao cliente.
+- **Pago depois de cancelado:** o pedido não volta sozinho. Fica cancelado, com `pag_status = 'conferir'`.
+- **Painel:** cartão "Pagamentos para conferir", com "Aceitar o pedido" (só para o pago depois de cancelado) e "Já resolvi". Nada é estornado automaticamente.
+- **Reenvio:** pedido já pago responde que está pago; em análise ou pago depois de cancelado, o cliente é avisado para não pagar de novo.
+- **Chave da tentativa:** o servidor lê o pedido, normaliza e só então calcula o id; ordem dos campos e texto sobrando não contam. No aparelho, a chave (só um número sorteado) dura 20 minutos e sobrevive a recarregar a página.
+- **Nome e montagem do item** saem do cardápio do servidor. Do cliente fica só a observação. O painel mostra tudo o que o cliente digitou como texto.
+
+**Testes:** `node --test tests/*.test.js`, com o `server.js` e as migrações deste repositório num PostgreSQL descartável (precisa do PostgreSQL instalado; sem ele, os testes são pulados). Mercado Pago imitado. Inclui envios simultâneos e permissões por papel.
+
+**Falta:**
+- Ver o painel e o checkout na tela, em celular e computador. Nenhum dos dois foi aberto num navegador.
+- Repetir num Supabase descartável: aqui o banco é PostgreSQL de verdade, mas login, tempo real e a API do Supabase são imitados.
+- Conferir com o Mercado Pago em modo de teste: vencimento do link de cartão e a busca por pedido.
+- Código de entrega ainda é conferido no navegador da loja, não no servidor.
+- Estorno parcial fica anotado em `pagamentos.estornado`, sem alerta.
+
 ## ACAI-M01 (24/12/2026): pedido repetido não vira dois
 
-- Branch `claude/acai-m01-pedido-unico`, a partir de `9efcf01`. Não publicada. Sem migração.
-- O celular manda uma chave por tentativa. O servidor transforma chave + conteúdo no `id` do pedido, e a chave primária do banco recusa o segundo.
+- Branch `claude/acai-m01-pedido-unico`, a partir de `9efcf01`. Não publicada.
+- O celular manda uma chave por tentativa. O servidor transforma chave + pedido no `id` do pedido, e a chave primária do banco recusa o segundo.
 - O reenvio recebe o mesmo código de pedido, o mesmo código de entrega e o mesmo Pix. Se o Mercado Pago falhar na primeira vez, a segunda tentativa aproveita o pedido já gravado.
 - Página antiga aberta no celular, sem chave, continua funcionando como antes.
-- Testes: `node --test tests/*.test.js`, 10 de 10, com banco, loja e Mercado Pago imitados. No `server.js` anterior, 6 dos 10 falham.
 
 ### Falta
 - Ensaio com banco Supabase descartável, painel, mudança de status e código de entrega.
 - Ver o checkout em celular e computador.
-- Ao juntar com `melhorias-dez-20`: há um conflito só, no número de versão do `online.js` dentro do `index.html`. Fica o número mais novo. O resto junta sozinho.
+- Ao juntar com `melhorias-dez-20`: o conflito é só nos números de versão do `catalogo.js` e do `online.js` dentro do `index.html`. Ficam os números mais novos. O resto junta sozinho.
 - Publicar é merge na `main` e espera o sim do Paulo. Volta: deploy `9efcf01`.

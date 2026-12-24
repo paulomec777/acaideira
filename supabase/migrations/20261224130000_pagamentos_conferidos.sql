@@ -1,0 +1,135 @@
+-- Preparada em 24/12/2026. AINDA NÃO APLICADA no Supabase: espera o sim do dono do site.
+-- Aplicar ANTES de publicar o server.js que usa estas funções. O server.js anterior continua funcionando com ela aplicada.
+--
+-- Cada pagamento do Mercado Pago vira uma linha, identificada pelo número dele. O mesmo aviso pode chegar
+-- várias vezes, ou dois avisos ao mesmo tempo, sem contar em dobro. O que a loja precisa olhar fica separado.
+-- Nada aqui devolve dinheiro: estorno continua sendo feito por uma pessoa, no Mercado Pago.
+
+alter table public.pedidos add column mp_link text;
+
+-- 'conferir': entrou dinheiro, mas o pedido estava cancelado
+alter table public.pedidos drop constraint if exists pedidos_pag_status_check;
+alter table public.pedidos add constraint pedidos_pag_status_check
+  check (pag_status in ('pendente','pago','na_entrega','expirado','estornado','conferir'));
+
+create table public.pagamentos (
+  mp_id text primary key,
+  pedido_id uuid not null references public.pedidos(id) on delete cascade,
+  mp_status text not null,
+  valor numeric(10,2) not null,
+  estornado numeric(10,2) not null default 0,
+  situacao text not null check (situacao in ('andamento','recusado','valendo','repetido','cancelado','valor_diferente','estornado')),
+  resolvido_em timestamptz,
+  resolvido_por uuid,
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+comment on column public.pagamentos.situacao is
+  'valendo: paga o pedido. repetido: pagou de novo. cancelado: pagou pedido cancelado. valor_diferente: valor não bate. Estes três últimos pedem conferência da loja.';
+create index pagamentos_pedido_idx on public.pagamentos (pedido_id);
+create unique index pagamentos_um_valendo on public.pagamentos (pedido_id) where situacao = 'valendo';
+
+alter table public.pagamentos enable row level security;
+revoke all on public.pagamentos from anon, authenticated;
+grant select on public.pagamentos to authenticated;
+grant all on public.pagamentos to service_role;
+create policy pagamentos_equipe_le on public.pagamentos for select to authenticated using (privado.is_equipe());
+alter publication supabase_realtime add table public.pagamentos;
+
+-- Só o servidor chama. Recebe o que o Mercado Pago respondeu na consulta, nunca o corpo do aviso.
+create or replace function public.registra_pagamento(p_mp_id text, p_pedido uuid, p_status text, p_valor numeric, p_estornado numeric default 0)
+returns text language plpgsql security definer set search_path = public as $$
+declare ped public.pedidos; ant public.pagamentos; sit text; outro text;
+begin
+  -- Trava o pedido: dois avisos ao mesmo tempo entram um de cada vez
+  select * into ped from public.pedidos where id = p_pedido for update;
+  if not found then return 'sem_pedido'; end if;
+  select * into ant from public.pagamentos where mp_id = p_mp_id;
+  if found and ant.pedido_id <> p_pedido then raise exception 'pagamento de outro pedido'; end if;
+
+  -- Consulta antiga que chega atrasada não desfaz o que já aconteceu depois
+  if ant.situacao = 'estornado' then return ant.situacao; end if;
+  if ant.mp_status = 'approved' and p_status not in ('approved','refunded','charged_back') then return ant.situacao; end if;
+
+  if p_status in ('refunded','charged_back') then sit := 'estornado';
+  elsif p_status in ('rejected','cancelled') then sit := 'recusado';
+  elsif p_status <> 'approved' then sit := 'andamento';
+  elsif ant.mp_status = 'approved' then sit := ant.situacao;
+  elsif p_valor <> ped.total then sit := 'valor_diferente';
+  elsif exists (select 1 from public.pagamentos where pedido_id = p_pedido and mp_id <> p_mp_id and situacao = 'valendo') then sit := 'repetido';
+  elsif ped.status = 'cancelado' then sit := 'cancelado';
+  else sit := 'valendo';
+  end if;
+
+  insert into public.pagamentos (mp_id, pedido_id, mp_status, valor, estornado, situacao)
+  values (p_mp_id, p_pedido, p_status, p_valor, coalesce(p_estornado, 0), sit)
+  on conflict (mp_id) do update set mp_status = excluded.mp_status, valor = excluded.valor,
+    estornado = greatest(pagamentos.estornado, excluded.estornado), situacao = excluded.situacao, atualizado_em = now();
+
+  if sit = 'valendo' and ant.situacao is distinct from 'valendo' then
+    update public.pedidos set pag_status = 'pago', mp_payment_id = p_mp_id,
+      status = case when status = 'aguardando_pagamento' then 'confirmado' else status end
+    where id = p_pedido;
+  elsif sit = 'cancelado' and ant.situacao is distinct from 'cancelado' then
+    update public.pedidos set pag_status = 'conferir', mp_payment_id = p_mp_id where id = p_pedido;
+  elsif sit = 'estornado' then
+    if ant.situacao = 'valendo' then
+      -- Havia outro pagamento igual aprovado e ainda não devolvido? Então o pedido continua pago por ele.
+      select mp_id into outro from public.pagamentos
+        where pedido_id = p_pedido and situacao = 'repetido' and resolvido_em is null order by criado_em limit 1;
+      if outro is not null then
+        update public.pagamentos set situacao = 'valendo', atualizado_em = now() where mp_id = outro;
+        update public.pedidos set mp_payment_id = outro where id = p_pedido;
+      else
+        update public.pedidos set pag_status = 'estornado' where id = p_pedido;
+      end if;
+    elsif ant.situacao = 'cancelado' and not exists (select 1 from public.pagamentos where pedido_id = p_pedido and situacao = 'cancelado') then
+      update public.pedidos set pag_status = 'estornado' where id = p_pedido and pag_status = 'conferir';
+    elsif ant.mp_id is null and not exists (select 1 from public.pagamentos where pedido_id = p_pedido and mp_id <> p_mp_id and situacao in ('valendo','cancelado')) then
+      -- Pagamento de antes desta tabela existir: só marca se era ele que pagava este pedido
+      update public.pedidos set pag_status = 'estornado' where id = p_pedido and pag_status = 'pago' and mp_payment_id = p_mp_id;
+    end if;
+  end if;
+  return sit;
+end $$;
+revoke all on function public.registra_pagamento(text, uuid, text, numeric, numeric) from public, anon, authenticated;
+grant execute on function public.registra_pagamento(text, uuid, text, numeric, numeric) to service_role;
+
+-- Prazo acabou: cancela só se ninguém pagou e nenhum pagamento está em análise
+create or replace function public.expira_pedido(p_pedido uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+begin
+  perform 1 from public.pedidos where id = p_pedido and status = 'aguardando_pagamento' for update;
+  if not found then return false; end if;
+  if exists (select 1 from public.pagamentos where pedido_id = p_pedido and mp_status in ('in_process','authorized','in_mediation')) then return false; end if;
+  update public.pedidos set status = 'cancelado', pag_status = 'expirado' where id = p_pedido;
+  return true;
+end $$;
+revoke all on function public.expira_pedido(uuid) from public, anon, authenticated;
+grant execute on function public.expira_pedido(uuid) to service_role;
+
+-- A equipe da loja decide o que fazer com o pagamento que pede conferência
+create or replace function public.resolve_pagamento(p_mp_id text, p_acao text)
+returns void language plpgsql security definer set search_path = public as $$
+declare pag public.pagamentos; ped public.pedidos;
+begin
+  if not privado.is_equipe() then raise exception 'Somente a equipe da loja.' using errcode = '42501'; end if;
+  select * into pag from public.pagamentos where mp_id = p_mp_id;
+  if not found then raise exception 'Pagamento não encontrado.'; end if;
+  -- Mesma ordem de trava do registro: primeiro o pedido, depois o pagamento
+  select * into ped from public.pedidos where id = pag.pedido_id for update;
+  select * into pag from public.pagamentos where mp_id = p_mp_id for update;
+  if pag.situacao not in ('repetido','cancelado','valor_diferente') then raise exception 'Este pagamento não pede conferência.'; end if;
+  if pag.resolvido_em is not null then return; end if;
+  if p_acao = 'aceitar' then
+    if pag.situacao <> 'cancelado' or ped.status <> 'cancelado' then raise exception 'Só dá para aceitar pagamento de pedido cancelado.'; end if;
+    if exists (select 1 from public.pagamentos where pedido_id = ped.id and situacao = 'valendo') then raise exception 'O pedido já está pago por outro pagamento.'; end if;
+    update public.pagamentos set situacao = 'valendo', resolvido_em = now(), resolvido_por = auth.uid(), atualizado_em = now() where mp_id = p_mp_id;
+    update public.pedidos set status = 'confirmado', pag_status = 'pago', mp_payment_id = p_mp_id where id = ped.id;
+  elsif p_acao = 'resolvido' then
+    update public.pagamentos set resolvido_em = now(), resolvido_por = auth.uid(), atualizado_em = now() where mp_id = p_mp_id;
+  else raise exception 'Ação desconhecida.';
+  end if;
+end $$;
+revoke all on function public.resolve_pagamento(text, text) from public, anon;
+grant execute on function public.resolve_pagamento(text, text) to authenticated;

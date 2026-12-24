@@ -43,4 +43,11 @@ function precoDoItem(ref){
   }
   return null;
 }
-if(typeof module!=='undefined')module.exports={TAMANHOS,BASES,COMPS,PREM,COBS,PRONTOS,MEIO,precoDoItem};
+// Nome e montagem do item, escritos a partir do catálogo (nunca confiar no texto enviado pelo navegador)
+function descreveItem(ref){
+  if(precoDoItem(ref)==null)return null;
+  if(ref.tipo==='pronto'){const p=PRONTOS[ref.i];return{nome:p.nome+' '+p.tam[ref.t][0],det:p.desc}}
+  const t=TAMANHOS.find(x=>x.id===ref.tam),nome=(l,id)=>l.find(x=>x.id===id).nome,meio=(ref.meio||[]).slice(0,2);
+  return{nome:'Açaí '+t.ap+' '+t.nome,det:[nome(BASES,ref.base),meio.length?'No meio: '+meio.map(id=>nome(MEIO,id)).join(' + '):null,...(ref.comps||[]).map(id=>nome(COMPS,id)),...(ref.prem||[]).map(id=>nome(PREM,id)),ref.cob&&ref.cob!=='nenhuma'?nome(COBS,ref.cob):null].filter(Boolean).join(', ')};
+}
+if(typeof module!=='undefined')module.exports={TAMANHOS,BASES,COMPS,PREM,COBS,PRONTOS,MEIO,precoDoItem,descreveItem};
