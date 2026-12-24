@@ -141,6 +141,8 @@
     if (r.modo === 'retirada') pagTxt = pagTxt.replace('na entrega', 'na loja');
     if (r.pagamento === 'dinheiro' && r.troco_para) pagTxt += ` (troco para R$ ${Number(r.troco_para).toFixed(2).replace('.', ',')})`;
     if (r.pag_status === 'pago') pagTxt = (r.pagamento === 'pix_online' ? 'Pix' : 'Cartão') + ' — pago pelo QR do site';
+    if (r.pag_manual_em) pagTxt = 'Pix — confirmado pela loja, sem aviso do Mercado Pago';
+    if (r.pag_status === 'conferir') pagTxt = 'Pagamento online EM CONFERÊNCIA: veja o aviso no topo';
     if (r.pag_status === 'estornado') pagTxt = 'Pagamento online DEVOLVIDO ao cliente';
     return { id: r.id, num: r.codigo, cliente: r.cliente, tel: r.telefone, modo: r.modo, bairro: r.bairro, rua: r.endereco, ref: r.referencia, obs: r.obs,
       itens: r.itens, total: Number(r.total), pagTxt, st: DB2UI[r.status] || 'novo', db: r, hora: new Date(r.criado_em) };
@@ -163,13 +165,14 @@
     valor_diferente: 'O valor pago é diferente do total do pedido. Confira no Mercado Pago.',
     sem_historico: 'Pedido antigo, que já teve um pagamento devolvido, recebeu outro. Confira no Mercado Pago antes de devolver.',
     valendo: 'Uma parte deste pagamento foi devolvida ao cliente. O pedido continua pago; confira se o valor está certo.' };
+  const CONTESTADO = 'O cliente abriu uma disputa deste pagamento. Responda no Mercado Pago dentro do prazo de lá, e confira antes de entregar ou devolver.';
   async function carregaConferir() {
-    const { data, error } = await SB.from('pagamentos').select('mp_id,valor,estornado,situacao,pedidos(codigo,cliente,total)').or('situacao.in.(repetido,cancelado,valor_diferente,sem_historico),and(situacao.eq.valendo,estornado.gt.0)').is('resolvido_em', null).order('criado_em');
+    const { data, error } = await SB.from('pagamentos').select('mp_id,valor,estornado,situacao,contestado_em,pedidos(codigo,cliente,total)').or('situacao.in.(repetido,cancelado,valor_diferente,sem_historico),and(situacao.eq.valendo,estornado.gt.0),contestado_em.not.is.null').is('resolvido_em', null).order('criado_em');
     let box = $id('al-conferir');
     if (error || !data.length) { box?.remove(); return; }
     if (!box) { box = document.createElement('div'); box.id = 'al-conferir'; box.className = 'al-card'; $id('tab-pedidos').prepend(box); }
     box.innerHTML = '<h4>⚠️ Pagamentos para conferir</h4>' + data.map(g => `<div class="al-conf"><p><b>Pedido #${esc(g.pedidos.codigo)}</b> · ${esc(g.pedidos.cliente)} · pagou ${brl(Number(g.valor))}${Number(g.estornado) ? `, devolvido ${brl(Number(g.estornado))}` : ''}</p>
-      <p>${CONFERIR[g.situacao]}<br><small>Número do pagamento: ${esc(g.mp_id)}</small></p>
+      <p>${g.contestado_em ? CONTESTADO : CONFERIR[g.situacao]}<br><small>Número do pagamento: ${esc(g.mp_id)}</small></p>
       <div class="al-acts">${g.situacao === 'cancelado' ? `<button class="al-b prim" data-pag="${esc(g.mp_id)}" data-acao="aceitar">Aceitar o pedido</button>` : ''}<button class="al-b" data-pag="${esc(g.mp_id)}" data-acao="resolvido">Já resolvi</button></div></div>`).join('');
     box.querySelectorAll('[data-pag]').forEach(b => b.onclick = async () => {
       if (!confirm(b.dataset.acao === 'aceitar' ? 'Aceitar o pedido? Ele volta para a lista de novos, já pago.' : 'Você já devolveu ou combinou com o cliente? O aviso vai sumir daqui.')) return;
@@ -188,7 +191,7 @@
       const p = pedidos.find(x => String(x.num) === n); if (!p || !p.db) return;
       if (p.db.status === 'aguardando_pagamento') {
         card.classList.add('aguard');
-        card.querySelector('.al-acts').innerHTML = `<div class="al-pill aguarda">⏳ Aguardando pagamento online — confirma sozinho</div><button class="al-b" onclick="confirmaManual('${p.id}')">✔ Já recebi (confirmar manual)</button>`;
+        card.querySelector('.al-acts').innerHTML = `<div class="al-pill aguarda">⏳ Aguardando pagamento online — confirma sozinho</div>${p.db.pagamento === 'pix_online' ? `<button class="al-b" onclick="confirmaManual('${p.id}')">✔ O Pix caiu na conta (confirmar manual)</button>` : ''}`;
       }
       if (p.modo === 'entrega' && p.st !== 'fim') card.querySelector('.al-mod').insertAdjacentHTML('beforeend', `<br><span>🔐 Código de entrega: <b>${esc(p.db.codigo_entrega)}</b></span>`);
     });
@@ -235,8 +238,10 @@
     await SB.from('pedidos').update({ status: 'cancelado' }).eq('id', p.id); carregaPedidos(); toast('Pedido cancelado');
   };
   window.confirmaManual = async function (id) {
-    if (!confirm('Confirmar que o pagamento caiu na conta?')) return;
-    await SB.from('pedidos').update({ pag_status: 'pago', status: 'confirmado' }).eq('id', id); carregaPedidos();
+    const motivo = prompt('Você viu este Pix na conta da loja? Escreva como conferiu (fica registrado com o seu acesso).');
+    if (motivo === null) return;
+    const { error } = await SB.rpc('confirma_manual', { p_pedido: id, p_motivo: motivo });
+    toast(error ? 'Não foi possível confirmar: ' + error.message : 'Pagamento confirmado 💜'); carregaPedidos();
   };
   async function modoLoja(v) { await SB.from('loja_config').update({ modo_abertura: v, atualizado_em: new Date().toISOString() }).eq('id', 1); toast(v === 'auto' ? 'Loja no horário automático' : v === 'aberto' ? 'Loja ABERTA' : 'Loja FECHADA'); }
   window.modoLoja = modoLoja;

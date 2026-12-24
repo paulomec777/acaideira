@@ -170,7 +170,8 @@ async function respostaDoPedido(ped) {
 }
 // Só quem reserva cria o link no Mercado Pago. Os outros envios esperam por ele, para não sobrar link que aceite pagamento.
 async function criaLink(ped, total, notification_url, exp) {
-  for (let i = 0; !await grava(db.rpc('reserva_link', { p_pedido: ped.id })); i++) {
+  let dono;
+  for (let i = 0; !(dono = await grava(db.rpc('reserva_link', { p_pedido: ped.id }))); i++) {
     const { mp_link } = await pedidoJaFeito(ped.id);
     if (mp_link) return mp_link;
     if (i >= 24) throw new Error('link do cartão ainda não ficou pronto');
@@ -184,8 +185,8 @@ async function criaLink(ped, total, notification_url, exp) {
     auto_return: PUBLIC_URL ? 'approved' : undefined,
     payment_methods: { excluded_payment_types: [{ id: 'ticket' }], installments: 1 },
     expires: true, expiration_date_to: dataMP(exp),
-  }).catch(async e => { // não deu: libera na hora para a próxima tentativa
-    await db.from('pedidos').update({ mp_link_em: null }).eq('id', ped.id).is('mp_link', null);
+  }).catch(async e => { // não deu: solta na hora para a próxima tentativa, se a reserva ainda for deste envio
+    await db.rpc('solta_link', { p_pedido: ped.id, p_dono: dono });
     throw e;
   });
   await grava(db.from('pedidos').update({ mp_link: pref.init_point }).eq('id', ped.id).is('mp_link', null));

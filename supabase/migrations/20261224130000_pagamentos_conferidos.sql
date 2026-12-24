@@ -7,8 +7,13 @@
 
 alter table public.pedidos add column mp_link text;
 alter table public.pedidos add column mp_link_em timestamptz; -- alguém está criando o link desde este momento
+alter table public.pedidos add column mp_link_dono uuid; -- quem está criando: só ele pode soltar a reserva
+-- A loja viu o Pix cair na conta e confirmou por conta própria. Fica escrito quem, quando e por quê.
+alter table public.pedidos add column pag_manual_por uuid;
+alter table public.pedidos add column pag_manual_em timestamptz;
+alter table public.pedidos add column pag_manual_motivo text;
 
--- 'conferir': entrou dinheiro, mas o pedido estava cancelado
+-- 'conferir': entrou dinheiro, mas o pedido estava cancelado ou o pagamento que sobrou não cobre o pedido com certeza
 alter table public.pedidos drop constraint if exists pedidos_pag_status_check;
 alter table public.pedidos add constraint pedidos_pag_status_check
   check (pag_status in ('pendente','pago','na_entrega','expirado','estornado','conferir'));
@@ -20,6 +25,7 @@ create table public.pagamentos (
   valor numeric(10,2) not null,
   estornado numeric(10,2) not null default 0,
   situacao text not null check (situacao in ('andamento','recusado','valendo','repetido','cancelado','valor_diferente','sem_historico','estornado')),
+  contestado_em timestamptz, -- o cliente abriu disputa no Mercado Pago e ela ainda não terminou
   resolvido_em timestamptz,
   resolvido_por uuid,
   criado_em timestamptz not null default now(),
@@ -55,7 +61,13 @@ begin
 
   -- Consulta antiga que chega atrasada não desfaz o que já aconteceu depois
   if ant.situacao = 'estornado' then return ant.situacao; end if;
-  if ant.mp_status = 'approved' and p_status not in ('approved','refunded','charged_back') then return ant.situacao; end if;
+  if ant.mp_status = 'approved' and p_status not in ('approved','refunded','charged_back') then
+    -- Disputa aberta depois de aprovado: o pedido continua como está, mas a loja é avisada
+    if p_status = 'in_mediation' and ant.contestado_em is null then
+      update public.pagamentos set contestado_em = now(), resolvido_em = null, atualizado_em = now() where mp_id = p_mp_id;
+    end if;
+    return ant.situacao;
+  end if;
 
   if p_status in ('refunded','charged_back') then sit := 'estornado';
   elsif p_status in ('rejected','cancelled') then sit := 'recusado';
@@ -68,10 +80,10 @@ begin
   else sit := 'valendo';
   end if;
 
-  insert into public.pagamentos (mp_id, pedido_id, mp_status, valor, estornado, situacao)
-  values (p_mp_id, p_pedido, p_status, p_valor, coalesce(p_estornado, 0), sit)
+  insert into public.pagamentos (mp_id, pedido_id, mp_status, valor, estornado, situacao, contestado_em)
+  values (p_mp_id, p_pedido, p_status, p_valor, coalesce(p_estornado, 0), sit, case when p_status = 'in_mediation' then now() end)
   on conflict (mp_id) do update set mp_status = excluded.mp_status, valor = excluded.valor,
-    estornado = greatest(pagamentos.estornado, excluded.estornado), situacao = excluded.situacao, atualizado_em = now(),
+    estornado = greatest(pagamentos.estornado, excluded.estornado), situacao = excluded.situacao, contestado_em = excluded.contestado_em, atualizado_em = now(),
     -- Devolveu mais uma parte: a loja volta a ser avisada
     resolvido_em = case when excluded.situacao = 'valendo' and excluded.estornado > pagamentos.estornado then null else pagamentos.resolvido_em end;
 
@@ -83,16 +95,18 @@ begin
     update public.pedidos set pag_status = 'conferir', mp_payment_id = p_mp_id where id = p_pedido;
   elsif sit = 'estornado' then
     if ant.situacao = 'valendo' or (ant.mp_id is null and antigo and ped.pag_status = 'pago' and ped.mp_payment_id = p_mp_id) then
-      -- Havia outro pagamento igual aprovado e ainda não devolvido? Então o pedido continua pago por ele.
+      -- Havia outro pagamento igual, aprovado, sem nada devolvido e sem disputa? Então o pedido continua pago por ele.
       select mp_id into outro from public.pagamentos
-        where pedido_id = p_pedido and situacao = 'repetido' and resolvido_em is null order by criado_em limit 1;
+        where pedido_id = p_pedido and situacao = 'repetido' and resolvido_em is null and estornado = 0 and contestado_em is null order by criado_em limit 1;
       if outro is not null then
         update public.pagamentos set situacao = 'valendo', atualizado_em = now() where mp_id = outro;
         update public.pedidos set mp_payment_id = outro where id = p_pedido;
       else
-        update public.pedidos set pag_status = 'estornado' where id = p_pedido;
+        -- Sobrou um repetido devolvido em parte ou em disputa: ninguém decide sozinho, a loja confere
+        update public.pedidos set pag_status = case when exists (select 1 from public.pagamentos
+          where pedido_id = p_pedido and situacao = 'repetido' and resolvido_em is null) then 'conferir' else 'estornado' end where id = p_pedido;
       end if;
-    elsif ant.situacao = 'cancelado' and not exists (select 1 from public.pagamentos where pedido_id = p_pedido and situacao = 'cancelado') then
+    elsif ant.situacao in ('cancelado','repetido') and not exists (select 1 from public.pagamentos where pedido_id = p_pedido and situacao in ('cancelado','repetido')) then
       update public.pedidos set pag_status = 'estornado' where id = p_pedido and pag_status = 'conferir';
     end if;
   end if;
@@ -101,16 +115,27 @@ end $$;
 revoke all on function public.registra_pagamento(text, uuid, text, numeric, numeric) from public, anon, authenticated;
 grant execute on function public.registra_pagamento(text, uuid, text, numeric, numeric) to service_role;
 
--- Só um envio cria o link do cartão. Se quem reservou sumir, outro pode tentar depois de 30 segundos.
+-- Só um envio cria o link do cartão, e recebe um número de dono. Se ele sumir, outro pode tentar depois de 30 segundos.
 create or replace function public.reserva_link(p_pedido uuid)
-returns boolean language plpgsql security definer set search_path = public as $$
+returns uuid language plpgsql security definer set search_path = public as $$
+declare dono uuid := gen_random_uuid();
 begin
-  update public.pedidos set mp_link_em = clock_timestamp()
+  update public.pedidos set mp_link_em = clock_timestamp(), mp_link_dono = dono
   where id = p_pedido and mp_link is null and (mp_link_em is null or mp_link_em < clock_timestamp() - interval '30 seconds');
-  return found;
+  return case when found then dono end;
 end $$;
 revoke all on function public.reserva_link(uuid) from public, anon, authenticated;
 grant execute on function public.reserva_link(uuid) to service_role;
+
+-- Não deu para criar o link: solta a reserva, mas só se ela ainda for de quem pediu
+create or replace function public.solta_link(p_pedido uuid, p_dono uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+begin
+  update public.pedidos set mp_link_em = null, mp_link_dono = null where id = p_pedido and mp_link is null and mp_link_dono = p_dono;
+  return found;
+end $$;
+revoke all on function public.solta_link(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.solta_link(uuid, uuid) to service_role;
 
 -- Prazo acabou: cancela só se ninguém pagou e nenhum pagamento está em análise
 create or replace function public.expira_pedido(p_pedido uuid)
@@ -136,7 +161,7 @@ begin
   -- Mesma ordem de trava do registro: primeiro o pedido, depois o pagamento
   select * into ped from public.pedidos where id = pag.pedido_id for update;
   select * into pag from public.pagamentos where mp_id = p_mp_id for update;
-  if pag.situacao not in ('repetido','cancelado','valor_diferente','sem_historico') and not (pag.situacao = 'valendo' and pag.estornado > 0) then raise exception 'Este pagamento não pede conferência.'; end if;
+  if pag.situacao not in ('repetido','cancelado','valor_diferente','sem_historico') and not (pag.situacao = 'valendo' and pag.estornado > 0) and pag.contestado_em is null then raise exception 'Este pagamento não pede conferência.'; end if;
   if pag.resolvido_em is not null then return; end if;
   if p_acao = 'aceitar' then
     if pag.situacao <> 'cancelado' or ped.status <> 'cancelado' then raise exception 'Só dá para aceitar pagamento de pedido cancelado.'; end if;
@@ -167,3 +192,22 @@ begin
 end $$;
 revoke all on function public.finaliza_entrega(uuid, text) from public, anon;
 grant execute on function public.finaliza_entrega(uuid, text) to authenticated;
+
+-- A loja viu o Pix cair na conta e o aviso não chegou. Só vale para Pix: cartão quem confirma é o Mercado Pago.
+-- Não inventa número nem linha de pagamento; deixa escrito quem confirmou e o motivo.
+create or replace function public.confirma_manual(p_pedido uuid, p_motivo text)
+returns void language plpgsql security definer set search_path = public as $$
+declare ped public.pedidos;
+begin
+  if not privado.is_equipe() then raise exception 'Somente a equipe da loja.' using errcode = '42501'; end if;
+  if length(trim(coalesce(p_motivo, ''))) < 5 then raise exception 'Escreva como você conferiu o pagamento.'; end if;
+  select * into ped from public.pedidos where id = p_pedido for update;
+  if not found then raise exception 'Pedido não encontrado.'; end if;
+  if ped.pagamento <> 'pix_online' then raise exception 'Só o Pix pode ser confirmado pela loja. O cartão é confirmado pelo Mercado Pago.' using errcode = '42501'; end if;
+  if ped.pag_manual_em is not null then return; end if;
+  if ped.status <> 'aguardando_pagamento' then raise exception 'Este pedido não está esperando pagamento.'; end if;
+  update public.pedidos set pag_status = 'pago', status = 'confirmado', pag_manual_por = auth.uid(), pag_manual_em = now(),
+    pag_manual_motivo = left(trim(p_motivo), 200) where id = p_pedido;
+end $$;
+revoke all on function public.confirma_manual(uuid, text) from public, anon;
+grant execute on function public.confirma_manual(uuid, text) to authenticated;

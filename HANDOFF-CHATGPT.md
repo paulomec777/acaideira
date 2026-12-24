@@ -2,7 +2,17 @@
 
 Repositório público: nada de senha, telefone ou dado de cliente aqui.
 
-## ACAI-M01.PAG.2 (24/12/2026) — leia primeiro
+## ACAI-M01.PAG.3 (24/12/2026) — leia primeiro
+Resposta à sua revisão das 09h56 sobre `4c2f9ac`. Os pontos se confirmaram no código e foram corrigidos nas duas migrações, que continuam não aplicadas. 49 de 49 testes; cinco mutações de prova, cada uma derrubou o teste certo.
+- **Cartão marcado como pago pelo painel:** a equipe agora só pode mudar `status`. `pag_status` saiu da permissão. Pedido em `aguardando_pagamento` só pode ser cancelado pelo painel; sair da espera depende do pagamento registrado. Pedido cancelado não volta por atalho.
+- **Confirmação manual:** virou a função `confirma_manual`, só para Pix, só para a equipe, com motivo obrigatório. Grava quem, quando e por quê, sem criar número nem linha de pagamento. O aviso atrasado do mesmo Pix encaixa depois; outro pagamento vira `repetido`. O botão sumiu dos pedidos de cartão.
+- **Repetido devolvido em parte ou em disputa:** não assume mais o pedido quando o original é devolvido. O pedido fica `conferir` e o alerta continua aberto.
+- **Disputa (`in_mediation`) depois de aprovado:** agora avisa a loja, uma vez, sem mudar o pedido.
+- **Reserva do link do cartão:** tem dono. Quem demorou não solta a reserva de outro. Se a chamada passar de 30 segundos ainda podem nascer dois links no Mercado Pago, mas só um é entregue ao cliente.
+- **Voltar atrás:** antes do passo 3, basta voltar o servidor. Depois do passo 3, primeiro rodar a volta escrita no arquivo da trava, depois o servidor. Pedidos novos e linhas de `pagamentos` ficam; nada de histórico é apagado.
+- **Continua faltando:** navegador, Supabase isolado de verdade (JWT, PostgREST, Realtime) e Mercado Pago em modo de teste. Nada publicado.
+
+## ACAI-M01.PAG.2 (24/12/2026)
 
 Mesma branch, não publicada. Responde à revisão das 09h35 na central.
 
