@@ -2,7 +2,15 @@
 
 Repositório público: nada de senha, telefone ou dado de cliente aqui.
 
-## ACAI-M01.PAG.3 (24/12/2026) — leia primeiro
+## ACAI-M01.PAG.3.1 (24/12/2026) — leia primeiro
+Resposta à sua revisão das 10h33 sobre `2b8e610`. Os dois pontos se confirmaram e foram corrigidos na migração `20261224130000`, que continua não aplicada. 53 de 53 testes locais (PostgreSQL de verdade, Mercado Pago imitado). Com o SQL anterior, cinco subtestes falham, os quatro novos entre eles.
+- **Aceitar pedido cancelado:** o banco recusa pagamento devolvido em parte ou por inteiro e pagamento em disputa. O painel deixa de mostrar "Aceitar o pedido" nesses casos. Pagamento inteiro e sem disputa continua podendo ser aceito.
+- **Eventos fora de ordem:** o servidor passa `date_last_updated` do pagamento, e o banco guarda a mudança mais nova (`mp_atualizado_em`). Resposta mais antiga é ignorada. A disputa só sai da tela com uma aprovação de data mais nova que a da disputa; sem data, ou com a mesma data, ela fica.
+- **Devolução parcial depois de resolvido:** `repetido` e `cancelado` voltam para a tela se devolver mais uma parte. O mesmo aviso repetido não reabre.
+- **Não feito:** Supabase, JWT/RLS/Realtime reais, navegador e sandbox do Mercado Pago. Dependem de ambiente novo e do Paulo. Voltar ao servidor antigo depois de publicar continua exigindo congelar a entrada e conciliar, porque ele não grava na tabela `pagamentos`.
+- **Atenção:** a função ganhou um sexto parâmetro opcional. Aplicar esta versão da migração, não a de `2b8e610`.
+
+## ACAI-M01.PAG.3 (24/12/2026)
 Resposta à sua revisão das 09h56 sobre `4c2f9ac`. Os pontos se confirmaram no código e foram corrigidos nas duas migrações, que continuam não aplicadas. 49 de 49 testes; cinco mutações de prova, cada uma derrubou o teste certo.
 - **Cartão marcado como pago pelo painel:** a equipe agora só pode mudar `status`. `pag_status` saiu da permissão. Pedido em `aguardando_pagamento` só pode ser cancelado pelo painel; sair da espera depende do pagamento registrado. Pedido cancelado não volta por atalho.
 - **Confirmação manual:** virou a função `confirma_manual`, só para Pix, só para a equipe, com motivo obrigatório. Grava quem, quando e por quê, sem criar número nem linha de pagamento. O aviso atrasado do mesmo Pix encaixa depois; outro pagamento vira `repetido`. O botão sumiu dos pedidos de cartão.

@@ -301,7 +301,7 @@ async function registraPagamento(pay) {
   if (!/^[0-9a-f-]{36}$/i.test(pay.external_reference || '')) return;
   const situacao = await grava(db.rpc('registra_pagamento', {
     p_mp_id: String(pay.id), p_pedido: pay.external_reference, p_status: pay.status,
-    p_valor: Number(pay.transaction_amount), p_estornado: Number(pay.transaction_amount_refunded) || 0,
+    p_valor: Number(pay.transaction_amount), p_estornado: Number(pay.transaction_amount_refunded) || 0, p_atualizado: pay.date_last_updated || null,
   }));
   if (['repetido', 'cancelado', 'valor_diferente', 'sem_historico'].includes(situacao)) console.warn(`pagamento ${pay.id} precisa de conferência: ${situacao}`);
 }

@@ -26,6 +26,7 @@ create table public.pagamentos (
   estornado numeric(10,2) not null default 0,
   situacao text not null check (situacao in ('andamento','recusado','valendo','repetido','cancelado','valor_diferente','sem_historico','estornado')),
   contestado_em timestamptz, -- o cliente abriu disputa no Mercado Pago e ela ainda não terminou
+  mp_atualizado_em timestamptz, -- quando o Mercado Pago mudou este pagamento pela última vez
   resolvido_em timestamptz,
   resolvido_por uuid,
   criado_em timestamptz not null default now(),
@@ -44,7 +45,7 @@ create policy pagamentos_equipe_le on public.pagamentos for select to authentica
 alter publication supabase_realtime add table public.pagamentos;
 
 -- Só o servidor chama. Recebe o que o Mercado Pago respondeu na consulta, nunca o corpo do aviso.
-create or replace function public.registra_pagamento(p_mp_id text, p_pedido uuid, p_status text, p_valor numeric, p_estornado numeric default 0)
+create or replace function public.registra_pagamento(p_mp_id text, p_pedido uuid, p_status text, p_valor numeric, p_estornado numeric default 0, p_atualizado timestamptz default null)
 returns text language plpgsql security definer set search_path = public as $$
 declare ped public.pedidos; ant public.pagamentos; sit text; outro text; antigo boolean;
 begin
@@ -60,11 +61,12 @@ begin
     and not exists (select 1 from public.pagamentos where mp_id = ped.mp_payment_id);
 
   -- Consulta antiga que chega atrasada não desfaz o que já aconteceu depois
+  if p_atualizado < ant.mp_atualizado_em then return ant.situacao; end if;
   if ant.situacao = 'estornado' then return ant.situacao; end if;
   if ant.mp_status = 'approved' and p_status not in ('approved','refunded','charged_back') then
     -- Disputa aberta depois de aprovado: o pedido continua como está, mas a loja é avisada
-    if p_status = 'in_mediation' and ant.contestado_em is null then
-      update public.pagamentos set contestado_em = now(), resolvido_em = null, atualizado_em = now() where mp_id = p_mp_id;
+    if p_status = 'in_mediation' then
+      update public.pagamentos set contestado_em = coalesce(contestado_em, now()), resolvido_em = case when contestado_em is null then null else resolvido_em end, mp_atualizado_em = greatest(mp_atualizado_em, p_atualizado), atualizado_em = now() where mp_id = p_mp_id;
     end if;
     return ant.situacao;
   end if;
@@ -80,12 +82,16 @@ begin
   else sit := 'valendo';
   end if;
 
-  insert into public.pagamentos (mp_id, pedido_id, mp_status, valor, estornado, situacao, contestado_em)
-  values (p_mp_id, p_pedido, p_status, p_valor, coalesce(p_estornado, 0), sit, case when p_status = 'in_mediation' then now() end)
+  insert into public.pagamentos (mp_id, pedido_id, mp_status, valor, estornado, situacao, contestado_em, mp_atualizado_em)
+  values (p_mp_id, p_pedido, p_status, p_valor, coalesce(p_estornado, 0), sit, case when p_status = 'in_mediation' then now() end, p_atualizado)
   on conflict (mp_id) do update set mp_status = excluded.mp_status, valor = excluded.valor,
-    estornado = greatest(pagamentos.estornado, excluded.estornado), situacao = excluded.situacao, contestado_em = excluded.contestado_em, atualizado_em = now(),
+    estornado = greatest(pagamentos.estornado, excluded.estornado), situacao = excluded.situacao, atualizado_em = now(),
+    mp_atualizado_em = greatest(pagamentos.mp_atualizado_em, excluded.mp_atualizado_em),
+    -- A disputa só sai da tela quando o Mercado Pago mostra, numa mudança mais nova, que ela terminou
+    contestado_em = case when excluded.situacao <> 'estornado' and pagamentos.contestado_em is not null
+      and not coalesce(excluded.mp_atualizado_em > pagamentos.mp_atualizado_em, false) then pagamentos.contestado_em else excluded.contestado_em end,
     -- Devolveu mais uma parte: a loja volta a ser avisada
-    resolvido_em = case when excluded.situacao = 'valendo' and excluded.estornado > pagamentos.estornado then null else pagamentos.resolvido_em end;
+    resolvido_em = case when excluded.situacao <> 'estornado' and excluded.estornado > pagamentos.estornado then null else pagamentos.resolvido_em end;
 
   if sit = 'valendo' and ant.situacao is distinct from 'valendo' then
     update public.pedidos set pag_status = 'pago', mp_payment_id = p_mp_id,
@@ -112,8 +118,8 @@ begin
   end if;
   return sit;
 end $$;
-revoke all on function public.registra_pagamento(text, uuid, text, numeric, numeric) from public, anon, authenticated;
-grant execute on function public.registra_pagamento(text, uuid, text, numeric, numeric) to service_role;
+revoke all on function public.registra_pagamento(text, uuid, text, numeric, numeric, timestamptz) from public, anon, authenticated;
+grant execute on function public.registra_pagamento(text, uuid, text, numeric, numeric, timestamptz) to service_role;
 
 -- Só um envio cria o link do cartão, e recebe um número de dono. Se ele sumir, outro pode tentar depois de 30 segundos.
 create or replace function public.reserva_link(p_pedido uuid)
@@ -165,6 +171,8 @@ begin
   if pag.resolvido_em is not null then return; end if;
   if p_acao = 'aceitar' then
     if pag.situacao <> 'cancelado' or ped.status <> 'cancelado' then raise exception 'Só dá para aceitar pagamento de pedido cancelado.'; end if;
+    if pag.mp_status <> 'approved' or pag.estornado > 0 then raise exception 'Este pagamento já foi devolvido, no todo ou em parte. Combine com o cliente antes.'; end if;
+    if pag.contestado_em is not null then raise exception 'O cliente contestou este pagamento. Espere o Mercado Pago decidir.'; end if;
     if exists (select 1 from public.pagamentos where pedido_id = ped.id and situacao = 'valendo') then raise exception 'O pedido já está pago por outro pagamento.'; end if;
     update public.pagamentos set situacao = 'valendo', resolvido_em = now(), resolvido_por = auth.uid(), atualizado_em = now() where mp_id = p_mp_id;
     update public.pedidos set status = 'confirmado', pag_status = 'pago', mp_payment_id = p_mp_id where id = ped.id;

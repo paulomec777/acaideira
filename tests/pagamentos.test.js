@@ -10,6 +10,11 @@ const estado = async () => { const p = await um(); return [p.status, p.pag_statu
 const situacoes = async () => (await linhas('pagamentos')).map(p => p.situacao);
 const envelhece = min => manda(`update pedidos set criado_em = now() - interval '${min} minutes';`);
 const limpaPedidos = () => { mp.pagamentos.clear(); mp.porChave.clear(); return manda('truncate pedidos cascade;'); };
+const mudou = min => new Date(Date.UTC(2026, 11, 24, 12, min)).toISOString(); // quando o Mercado Pago diz que o pagamento mudou
+async function equipe() {
+  const id = crypto.randomUUID(); await manda(`insert into auth.users values ('${id}'); insert into equipe (user_id, nome) values ('${id}', 'Atendente Teste');`);
+  const c = banco.cliente({ papel: 'authenticated', usuario: id }); return (pay, acao) => c.rpc('resolve_pagamento', { p_mp_id: String(pay.id), p_acao: acao });
+}
 async function novo(tipo) { await envia(online(tipo)); const p = await um(); return { ...p, total: Number(p.total) }; }
 
 test('pagamentos', { skip: semBanco }, async t => {
@@ -92,9 +97,10 @@ test('pagamentos', { skip: semBanco }, async t => {
   await t.test('disputa aberta: o pedido não muda, a loja é avisada uma vez, e pagamento em disputa não cobre outro', async () => {
     const p = await novo(), a = mp.cria(p.id, p.total, 'approved'), b = mp.cria(p.id, p.total, 'approved'); await avisa(a);
     const abertas = async () => (await linhas('pagamentos', 'contestado_em is not null and resolvido_em is null')).length;
-    a.status = 'in_mediation'; await avisa(a); assert.deepEqual(await estado(), ['confirmado', 'pago']); assert.equal(await abertas(), 1);
+    a.status = 'in_mediation'; a.date_last_updated = mudou(5); await avisa(a); assert.deepEqual(await estado(), ['confirmado', 'pago']); assert.equal(await abertas(), 1);
     await manda('update pagamentos set resolvido_em = now();'); await avisa(a); assert.equal(await abertas(), 0, 'o mesmo aviso não reabre');
-    a.status = 'approved'; await avisa(a); assert.equal((await linhas('pagamentos', 'contestado_em is not null')).length, 0, 'disputa encerrada a favor da loja');
+    a.status = 'approved'; delete a.date_last_updated; await avisa(a); assert.equal((await linhas('pagamentos', 'contestado_em is not null')).length, 1, 'sem data para comparar, a disputa continua na tela');
+    a.date_last_updated = mudou(10); await avisa(a); assert.equal((await linhas('pagamentos', 'contestado_em is not null')).length, 0, 'disputa encerrada a favor da loja');
     await avisa(b); b.status = 'in_mediation'; await avisa(b); a.status = 'charged_back'; await avisa(a);
     assert.deepEqual(await estado(), ['confirmado', 'conferir']); assert.equal(await abertas(), 1);
   });
@@ -150,9 +156,9 @@ test('pagamentos', { skip: semBanco }, async t => {
   await t.test('aviso só é dado como recebido depois de gravado', async () => {
     const p = await novo(), pay = mp.cria(p.id, p.total, 'approved');
     mp.falhar = 1; assert.equal((await avisa(pay)).codigo, 500, 'Mercado Pago manda de novo');
-    await manda('alter function registra_pagamento(text, uuid, text, numeric, numeric) rename to fora;');
+    await manda('alter function registra_pagamento(text, uuid, text, numeric, numeric, timestamptz) rename to fora;');
     assert.equal((await avisa(pay)).codigo, 500, 'banco falhou: manda de novo');
-    await manda('alter function fora(text, uuid, text, numeric, numeric) rename to registra_pagamento;');
+    await manda('alter function fora(text, uuid, text, numeric, numeric, timestamptz) rename to registra_pagamento;');
     assert.deepEqual(await estado(), ['aguardando_pagamento', 'pendente']);
     assert.equal((await avisa(pay)).codigo, 200); assert.deepEqual(await estado(), ['confirmado', 'pago']);
   });
@@ -207,6 +213,43 @@ test('pagamentos', { skip: semBanco }, async t => {
     assert.deepEqual(await estado(), ['confirmado', 'pago']); assert.equal(await abertos(), 1);
     assert.equal((await resolve()).error, null); await avisa(x); assert.equal(await abertos(), 0, 'o mesmo aviso não reabre');
     x.transaction_amount_refunded = 2; await avisa(x); assert.equal(await abertos(), 1);
+  });
+
+  await t.test('pedido cancelado: a loja não consegue aceitar pagamento devolvido em parte, em disputa ou devolvido por inteiro', async () => {
+    const resolve = await equipe(), casos = { parte: x => { x.transaction_amount_refunded = 1; }, disputa: x => { x.status = 'in_mediation'; }, inteiro: x => { x.status = 'refunded'; x.transaction_amount_refunded = x.transaction_amount; } };
+    for (const [nome, muda] of Object.entries(casos)) {
+      await limpaPedidos(); const p = await novo(); await manda(`update pedidos set status = 'cancelado';`);
+      const x = mp.cria(p.id, p.total, 'approved'); await avisa(x); muda(x); await avisa(x);
+      assert.ok((await resolve(x, 'aceitar')).error, nome); assert.equal((await um()).status, 'cancelado', nome); assert.notEqual((await um()).pag_status, 'pago', nome);
+    }
+    await limpaPedidos(); const p = await novo(); await manda(`update pedidos set status = 'cancelado';`); const x = mp.cria(p.id, p.total, 'approved'); await avisa(x);
+    assert.equal((await resolve(x, 'aceitar')).error, null, 'inteiro e sem disputa continua podendo'); assert.deepEqual(await estado(), ['confirmado', 'pago']);
+  });
+  await t.test('avisos fora de ordem: aprovação antiga não apaga a disputa, e disputa antiga não volta depois de encerrada', async () => {
+    const p = await novo(), a = mp.cria(p.id, p.total, 'approved'), emDisputa = async () => (await linhas('pagamentos', 'contestado_em is not null')).length;
+    const chega = async (status, min) => { a.status = status; a.date_last_updated = mudou(min); await avisa(a); };
+    await chega('approved', 1); await chega('in_mediation', 5); assert.equal(await emDisputa(), 1);
+    await chega('approved', 1); await chega('approved', 5); assert.equal(await emDisputa(), 1, 'aprovação antiga ou da mesma hora não apaga');
+    await chega('in_mediation', 8); await chega('approved', 7); assert.equal(await emDisputa(), 1, 'vale a mudança mais nova da disputa');
+    await chega('approved', 9); assert.equal(await emDisputa(), 0, 'encerrada a favor da loja'); await chega('in_mediation', 8); assert.equal(await emDisputa(), 0);
+    await chega('charged_back', 12); await chega('approved', 11); assert.deepEqual(await estado(), ['confirmado', 'estornado']);
+  });
+  await t.test('a conferência antes do prazo também não apaga a disputa com resposta antiga', async () => {
+    const p = await novo(), a = mp.cria(p.id, p.total, 'approved'); a.date_last_updated = mudou(1); await avisa(a);
+    a.status = 'in_mediation'; a.date_last_updated = mudou(5); await avisa(a); a.status = 'approved'; a.date_last_updated = mudou(1);
+    await manda(`update pedidos set status = 'aguardando_pagamento';`); await envelhece(120); await passaUmMinuto();
+    assert.equal((await linhas('pagamentos', 'contestado_em is not null')).length, 1);
+  });
+  await t.test('repetido ou de pedido cancelado já resolvido volta para a tela se devolver mais uma parte', async () => {
+    const resolve = await equipe(), abertos = async () => (await linhas('pagamentos', `situacao in ('repetido','cancelado') and resolvido_em is null`)).length;
+    for (const tipo of ['repetido', 'cancelado']) {
+      await limpaPedidos(); const p = await novo();
+      if (tipo === 'repetido') await avisa(mp.cria(p.id, p.total, 'approved')); else await manda(`update pedidos set status = 'cancelado';`);
+      const x = mp.cria(p.id, p.total, 'approved'); await avisa(x); assert.equal(await abertos(), 1, tipo);
+      assert.equal((await resolve(x, 'resolvido')).error, null); await avisa(x); assert.equal(await abertos(), 0, tipo);
+      x.transaction_amount_refunded = 1; await avisa(x); assert.equal(await abertos(), 1, tipo + ': devolveu uma parte');
+      assert.equal((await resolve(x, 'resolvido')).error, null); await avisa(x); assert.equal(await abertos(), 0, tipo + ': o mesmo aviso não reabre');
+    }
   });
 
   await t.test('entrega só termina com o código, conferido no banco, sem atalho pelo navegador', async () => {

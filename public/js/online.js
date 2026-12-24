@@ -173,7 +173,7 @@
     if (!box) { box = document.createElement('div'); box.id = 'al-conferir'; box.className = 'al-card'; $id('tab-pedidos').prepend(box); }
     box.innerHTML = '<h4>⚠️ Pagamentos para conferir</h4>' + data.map(g => `<div class="al-conf"><p><b>Pedido #${esc(g.pedidos.codigo)}</b> · ${esc(g.pedidos.cliente)} · pagou ${brl(Number(g.valor))}${Number(g.estornado) ? `, devolvido ${brl(Number(g.estornado))}` : ''}</p>
       <p>${g.contestado_em ? CONTESTADO : CONFERIR[g.situacao]}<br><small>Número do pagamento: ${esc(g.mp_id)}</small></p>
-      <div class="al-acts">${g.situacao === 'cancelado' ? `<button class="al-b prim" data-pag="${esc(g.mp_id)}" data-acao="aceitar">Aceitar o pedido</button>` : ''}<button class="al-b" data-pag="${esc(g.mp_id)}" data-acao="resolvido">Já resolvi</button></div></div>`).join('');
+      <div class="al-acts">${g.situacao === 'cancelado' && !(g.estornado > 0) && !g.contestado_em ? `<button class="al-b prim" data-pag="${esc(g.mp_id)}" data-acao="aceitar">Aceitar o pedido</button>` : ''}<button class="al-b" data-pag="${esc(g.mp_id)}" data-acao="resolvido">Já resolvi</button></div></div>`).join('');
     box.querySelectorAll('[data-pag]').forEach(b => b.onclick = async () => {
       if (!confirm(b.dataset.acao === 'aceitar' ? 'Aceitar o pedido? Ele volta para a lista de novos, já pago.' : 'Você já devolveu ou combinou com o cliente? O aviso vai sumir daqui.')) return;
       b.disabled = true;
