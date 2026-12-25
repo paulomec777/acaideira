@@ -72,12 +72,17 @@ async function lerDestaques() {
   } catch (e) { return []; }
 }
 async function lerConfig() {
-  const [{ data: cfg }, { data: bairros }, { data: esg }] = await Promise.all([
+  // Se qualquer leitura falhar, a loja não vende: sem isto, esgotado virava "tudo disponível" e taxa ausente virava R$ 0,00
+  const [{ data: cfg, error: e1 }, { data: bairros, error: e2 }, { data: esg, error: e3 }] = await Promise.all([
     db.from('loja_config').select('*').eq('id', 1).single(),
     db.from('bairros').select('nome,taxa,ativo,ordem').eq('ativo', true).order('ordem'),
     db.from('itens_esgotados').select('item_id,nome'),
   ]);
-  return { cfg, bairros: bairros || [], esgotados: esg || [] };
+  const valor = v => v !== null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;
+  const falha = e1 || e2 || e3 || (!cfg && 'sem configuração') || (!Array.isArray(bairros) && 'sem bairros') || (!Array.isArray(esg) && 'sem esgotados')
+    || (!valor(cfg.pedido_minimo) && 'pedido mínimo inválido') || (bairros.some(b => !valor(b.taxa)) && 'taxa de bairro inválida');
+  if (falha) throw Object.assign(new Error('Leitura da loja falhou: ' + (falha.message || falha)), { lojaFora: true });
+  return { cfg, bairros, esgotados: esg };
 }
 async function mp(pathname, body, idem) {
   const r = await fetch('https://api.mercadopago.com' + pathname, {
@@ -102,7 +107,7 @@ app.get('/api/config', async (_req, res) => {
       destaques: await lerDestaques(),
       supabaseUrl: SUPABASE_URL, supabaseKey: SUPABASE_PUBLISHABLE_KEY,
     });
-  } catch (e) { console.error(e); res.status(500).json({ erro: 'Não foi possível carregar a loja.' }); }
+  } catch (e) { console.error(e); res.status(503).json({ erro: 'Não foi possível carregar a loja.' }); }
 });
 
 const PAGAMENTOS = ['pix_online', 'cartao_online', 'pix_entrega', 'cartao_entrega', 'dinheiro'];
@@ -176,7 +181,11 @@ app.post('/api/pedidos', limitePedidos, async (req, res) => {
       }
     }
     res.status(201).json(resp);
-  } catch (e) { console.error(e); res.status(500).json({ erro: 'Não conseguimos registrar o pedido. Tente de novo ou chame no WhatsApp.' }); }
+  } catch (e) {
+    console.error(e);
+    if (e.lojaFora) return res.status(503).json({ erro: 'Não conseguimos conferir taxas e itens agora. Seu pedido não foi enviado. Tente de novo em instantes.' });
+    res.status(500).json({ erro: 'Não conseguimos registrar o pedido. Tente de novo ou chame no WhatsApp.' });
+  }
 });
 
 // Acompanhamento do pedido pelo cliente (só com o token secreto do pedido)
