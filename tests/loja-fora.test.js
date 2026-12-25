@@ -37,11 +37,11 @@ test('servidor com leitura quebrada', { skip: semBanco }, async t => {
 // A página de verdade (js/online.js), com os pedaços do index.html que ele usa imitados.
 const codigo = fs.readFileSync(path.join(__dirname, '../public/js/online.js'), 'utf8');
 const BOA = { aberto: true, pedidoMinimo: 0, bairros: [{ n: 'Bairro Teste', t: 5 }], esgotados: [], whatsapp: '5500000000000', tempoEntrega: 'x', tempoRetirada: 'y', pagamentoOnline: false };
-function abrePagina(resposta, { protocol = 'https:' } = {}) {
+function abrePagina(resposta, { protocol = 'https:', hostname = 'loja.exemplo' } = {}) {
   const el = {}, chamadas = [], tempos = [];
   const novo = () => ({ textContent: '', innerHTML: '', style: {}, classList: { toggle() {}, add() {}, remove() {} } });
   const c = { console, JSON, Date, Promise, Number, Array, String, Math, Object, RegExp, encodeURIComponent, URL,
-    location: { protocol, hostname: 'loja.exemplo', hash: '', origin: 'https://loja.exemplo' }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    crypto, Uint8Array, location: { protocol, hostname, hash: '', origin: 'https://loja.exemplo' }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     document: { getElementById: id => (id === 'tentaLoja' && !/tentaLoja/.test(el.dFoot?.innerHTML || '')) ? null : (el[id] ||= novo()), querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, body: novo() },
     addEventListener() {}, setTimeout: (f, ms) => { tempos.push({ f, ms }); return tempos.length; }, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
     fetch: async (u, o) => { chamadas.push([u, o?.method || 'GET']); const r = typeof resposta.agora === 'function' ? await resposta.agora() : resposta.agora; if (!r) throw new Error('sem rede'); return { ok: r[0] < 400, status: r[0], json: async () => structuredClone(r[1]) }; },
@@ -70,6 +70,22 @@ test('página hospedada não fecha pedido sem a configuração da loja', async t
     assert.ok(p.chamadas.every(x => x[1] === 'GET'));
     resp.agora = [200, BOA]; p.tempos.find(x => x.ms === 15000).f(); await respira();
     assert.equal(p.c.conta.checkout, 1, 'a tela volta sozinha'); assert.deepEqual(p.c.BAIRROS.map(b => b.n), ['Bairro Teste']);
+  });
+  await t.test('endereço hospedado com "claude" no nome não vira demonstração', async () => {
+    const p = abrePagina({ agora: null }, { hostname: 'loja.claude.exemplo' }); await respira();
+    p.c.telaCheckout(); await p.c.confirmar(); assert.equal(p.c.conta.checkout, 0); assert.equal(p.c.conta.zap, 0);
+  });
+  await t.test('loja cai na hora de enviar: avisa, guarda a sacola, não repete sozinha e volta com as taxas novas', async () => {
+    const resp = { agora: [200, BOA] }, p = abrePagina(resp); await respira();
+    p.c.sacola = [{ qtd: 1, nome: 'Item', det: '', ref: 'x' }];
+    Object.assign(p.c.ck, { nome: 'Pessoa Teste', tel: '61900000000', bairro: 'Bairro Teste', rua: 'Rua 1' });
+    p.c.telaCheckout(); assert.equal(p.c.conta.checkout, 1);
+    resp.agora = [503, { erro: 'Não conseguimos conferir taxas e itens agora.' }]; await p.c.confirmar();
+    assert.match(p.el.dBody.innerHTML, /sacola está guardada e nada foi enviado/); assert.equal(p.c.sacola.length, 1);
+    const envios = () => p.chamadas.filter(x => x[1] === 'POST').length; assert.equal(envios(), 1);
+    await p.c.confirmar(); assert.equal(envios(), 1, 'sem taxa conferida não envia');
+    resp.agora = [200, { ...BOA, bairros: [{ n: 'Bairro Teste', t: 7 }] }]; p.tempos.filter(x => x.ms === 15000).at(-1).f(); await respira();
+    assert.equal(p.c.conta.checkout, 2); assert.equal(p.c.BAIRROS[0].t, 7); assert.equal(p.c.sacola.length, 1); assert.equal(envios(), 1);
   });
   await t.test('arquivo aberto no computador continua na demonstração', async () => {
     const p = abrePagina({ agora: null }, { protocol: 'file:' });

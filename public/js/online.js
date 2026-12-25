@@ -9,7 +9,7 @@
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ---------- 1. Configuração da loja vinda do banco ----------
-  const HOSPEDADO = /^https?:$/.test(location.protocol) && !/claude|anthropic/.test(location.hostname);
+  const HOSPEDADO = /^https?:$/.test(location.protocol); // pelo protocolo, nunca pelo nome do endereço
   let loja = HOSPEDADO ? 'carregando' : 'demo', tLoja = null; // carregando | erro | ok | demo
   const numero = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
   const configBoa = c => !!c && numero(c.pedidoMinimo) && typeof c.aberto === 'boolean' && Array.isArray(c.esgotados) && Array.isArray(c.bairros) && c.bairros.every(b => b && b.n && numero(b.t));
@@ -84,7 +84,7 @@
   const novaChave = () => { const a = crypto.getRandomValues(new Uint8Array(16)), h = [...a].map(x => x.toString(16).padStart(2, '0')).join(''); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
   confirmar = async function () {
     if (loja === 'demo') return _confirmar();
-    if (!API) return avisoLoja();
+    if (!API || loja !== 'ok') return avisoLoja();
     if (enviando) return;
     salvaCampos();
     const err = $id('f-err'), tel = (ck.tel || '').replace(/\D/g, '');
@@ -102,6 +102,8 @@
       j = await r.json();
     } catch (e) { j = { erro: 'Sem conexão. Tente de novo.' }; } finally { enviando = false; }
     if (r && (r.ok || r.status === 409)) esqueceTentativa(); // entrou, ou foi recusado de vez: a próxima tentativa é outro pedido
+    // A loja parou de responder no meio da compra (503 nosso, com o motivo): a sacola fica e a tela volta quando as taxas carregarem.
+    if (r && r.status === 503 && j.erro) { loja = 'erro'; avisoLoja(); clearTimeout(tLoja); tLoja = setTimeout(buscaLoja, 15000); return; }
     if (!r || !r.ok) { err.textContent = j.erro || 'Não foi possível enviar.'; err.style.display = 'block'; err.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (btn) { btn.disabled = false; btn.textContent = 'Enviar pedido'; } return; }
     try { const l = JSON.parse(localStorage.getItem('acaideira_meus') || '[]'); l.unshift({ t: j.token, c: j.codigo, d: Date.now() }); localStorage.setItem('acaideira_meus', JSON.stringify(l.slice(0, 10))); } catch (e) {}
     const resumoSacola = sacola.map(i => `${i.qtd}× ${i.nome}`).join(', ');

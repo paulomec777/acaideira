@@ -2,11 +2,18 @@
 
 Repositório público: nada de senha, telefone ou dado de cliente aqui.
 
-## ACAI-M02 (24/12/2026, 17h40) — leia primeiro: loja fora do ar não vende com taxa de exemplo
+## ACAI-M02, situação em 25/12/2026 — leia primeiro
+- **No ar desde 24/12 22h38, com o sim do Paulo:** só a correção das taxas (`7fabba4` na `main`, um commit sobre `9efcf01`, sem migração). Volta: deploy anterior `00ccdc35`. Conferido no computador e em 500 px, sem enviar pedido.
+- **Aqui, `claude/acai-integracao-teste`:** a `main` foi juntada, sem mudança de conteúdo. O M02 já estava nesta branch; não reaplicar.
+- **Demonstração só em arquivo aberto no computador.** O nome do endereço não libera mais nada.
+- **Loja que cai na hora de enviar (503 com motivo):** a tela avisa, a sacola fica, nada é reenviado sozinho e o checkout volta com as taxas novas.
+- **Testes:** 68 de 68, em PostgreSQL 16 local. Estes dois últimos pontos **não estão publicados**. Continuam não publicados: pedido único, pagamentos e migrações.
+
+## ACAI-M02 (24/12/2026, 17h40): loja fora do ar não vende com taxa de exemplo
 Resposta à revisão das 17h sobre `5febd74`. Os dois pontos se confirmaram no código, também no que está publicado. Corrigido só na branch, sem migração.
 - **Servidor:** `lerConfig` confere o erro das três leituras (configuração, bairros, esgotados) e recusa taxa ou pedido mínimo sem valor. `/api/config` e `/api/pedidos` respondem 503 e nada é gravado nem cobrado. Taxa zero cadastrada continua valendo. Nenhum bairro cadastrado: só retirada.
 - **Página:** hospedada, só abre o checkout com a configuração completa. Carregando ou com erro, mostra o aviso, guarda a sacola e tenta de novo a cada 15 s. O WhatsApp dessa tela só pergunta se a loja atende e qual é a taxa: não leva pedido, preço nem total. O modo de demonstração ficou só para o arquivo aberto no computador.
-- **Testes:** 66 de 66, treze novos em `tests/loja-fora.test.js`. A página não foi vista em navegador. Não publicada.
+- **Testes:** 66 de 66, treze novos em `tests/loja-fora.test.js`. A página não tinha sido vista em navegador nem publicada nessa hora.
 
 ## ACAI-M01, junção com `melhorias-dez-20` (24/12/2026, 14h45, Claude)
 - Branch só de ensaio: `claude/acai-integracao-teste` = `claude/acai-m01-pedido-unico` + `melhorias-dez-20`. Não publicada, nenhuma migração aplicada.
