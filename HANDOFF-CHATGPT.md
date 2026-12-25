@@ -7,7 +7,8 @@ Repositório público: nada de senha, telefone ou dado de cliente aqui.
 - **Aqui, `claude/acai-integracao-teste`:** a `main` foi juntada, sem mudança de conteúdo. O M02 já estava nesta branch; não reaplicar.
 - **Demonstração só em arquivo aberto no computador.** O nome do endereço não libera mais nada.
 - **Loja que cai na hora de enviar (503 com motivo):** a tela avisa, a sacola fica, nada é reenviado sozinho e o checkout volta com as taxas novas.
-- **Testes:** 68 de 68, em PostgreSQL 16 local. Estes dois últimos pontos **não estão publicados**. Continuam não publicados: pedido único, pagamentos e migrações.
+- **Desde 25/12 à noite:** a demonstração exige `file:` (qualquer outro protocolo precisa do servidor) e o 503 leva `codigo: 'LOJA_FORA'`; a página decide pelo código, não pelo texto.
+- **Testes:** 69 de 69, em PostgreSQL 16 local. Estes três últimos pontos **não estão publicados**. Continuam não publicados: pedido único, pagamentos e migrações.
 
 ## ACAI-M02 (24/12/2026, 17h40): loja fora do ar não vende com taxa de exemplo
 Resposta à revisão das 17h sobre `5febd74`. Os dois pontos se confirmaram no código, também no que está publicado. Corrigido só na branch, sem migração.

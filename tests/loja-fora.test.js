@@ -11,8 +11,8 @@ test('servidor com leitura quebrada', { skip: semBanco }, async t => {
     await limpa();
     await manda(`alter table ${tabela} rename to ${tabela}_fora;`);
     try {
-      const c = await chama('GET /api/config'); assert.equal(c.codigo, 503); assert.ok(!c.corpo.bairros);
-      const r = await envia(pedido({ pagamento: 'pix_online' })); assert.equal(r.codigo, 503); assert.match(r.corpo.erro, /não foi enviado/);
+      const c = await chama('GET /api/config'); assert.equal(c.codigo, 503); assert.equal(c.corpo.codigo, 'LOJA_FORA'); assert.ok(!c.corpo.bairros);
+      const r = await envia(pedido({ pagamento: 'pix_online' })); assert.equal(r.codigo, 503); assert.equal(r.corpo.codigo, 'LOJA_FORA'); assert.match(r.corpo.erro, /não foi enviado/);
       assert.equal((await linhas('pedidos')).length, 0); assert.equal(mp.pagamentos.size, 0);
     } finally { await manda(`alter table ${tabela}_fora rename to ${tabela};`); }
     assert.equal((await chama('GET /api/config')).codigo, 200); assert.equal((await envia(pedido())).codigo, 201);
@@ -75,12 +75,15 @@ test('página hospedada não fecha pedido sem a configuração da loja', async t
     const p = abrePagina({ agora: null }, { hostname: 'loja.claude.exemplo' }); await respira();
     p.c.telaCheckout(); await p.c.confirmar(); assert.equal(p.c.conta.checkout, 0); assert.equal(p.c.conta.zap, 0);
   });
+  await t.test('só arquivo local é demonstração: outro protocolo não fecha pedido sem a loja', async () => {
+    for (const protocol of ['blob:', 'about:', 'http:']) { const p = abrePagina({ agora: null }, { protocol }); await respira(); p.c.telaCheckout(); await p.c.confirmar(); assert.equal(p.c.conta.checkout + p.c.conta.zap, 0, protocol); }
+  });
   await t.test('loja cai na hora de enviar: avisa, guarda a sacola, não repete sozinha e volta com as taxas novas', async () => {
     const resp = { agora: [200, BOA] }, p = abrePagina(resp); await respira();
     p.c.sacola = [{ qtd: 1, nome: 'Item', det: '', ref: 'x' }];
     Object.assign(p.c.ck, { nome: 'Pessoa Teste', tel: '61900000000', bairro: 'Bairro Teste', rua: 'Rua 1' });
     p.c.telaCheckout(); assert.equal(p.c.conta.checkout, 1);
-    resp.agora = [503, { erro: 'Não conseguimos conferir taxas e itens agora.' }]; await p.c.confirmar();
+    resp.agora = [503, { codigo: 'LOJA_FORA', erro: 'Texto que pode mudar.' }]; await p.c.confirmar();
     assert.match(p.el.dBody.innerHTML, /sacola está guardada e nada foi enviado/); assert.equal(p.c.sacola.length, 1);
     const envios = () => p.chamadas.filter(x => x[1] === 'POST').length; assert.equal(envios(), 1);
     await p.c.confirmar(); assert.equal(envios(), 1, 'sem taxa conferida não envia');

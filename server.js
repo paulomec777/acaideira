@@ -107,7 +107,7 @@ app.get('/api/config', async (_req, res) => {
       destaques: await lerDestaques(),
       supabaseUrl: SUPABASE_URL, supabaseKey: SUPABASE_PUBLISHABLE_KEY,
     });
-  } catch (e) { console.error(e); res.status(503).json({ erro: 'Não foi possível carregar a loja.' }); }
+  } catch (e) { console.error(e); res.status(503).json({ codigo: 'LOJA_FORA', erro: 'Não foi possível carregar a loja.' }); }
 });
 
 // Lê o que o celular mandou e deixa só o que vale. Nome e montagem do item saem do cardápio do servidor, nunca do celular.
@@ -268,7 +268,7 @@ app.post('/api/pedidos', limitePedidos, async (req, res) => {
     res.status(201).json(await respostaDoPedido(ped));
   } catch (e) {
     console.error(e);
-    if (e.lojaFora) return res.status(503).json({ erro: 'Não conseguimos conferir taxas e itens agora. Seu pedido não foi enviado. Tente de novo em instantes.' });
+    if (e.lojaFora) return res.status(503).json({ codigo: 'LOJA_FORA', erro: 'Não conseguimos conferir taxas e itens agora. Seu pedido não foi enviado. Tente de novo em instantes.' });
     res.status(500).json({ erro: 'Não conseguimos registrar o pedido. Tente de novo ou chame no WhatsApp.' });
   }
 });
