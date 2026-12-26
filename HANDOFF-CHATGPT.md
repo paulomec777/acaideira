@@ -8,7 +8,7 @@ Repositório público: nada de senha, telefone ou dado de cliente aqui.
 - **Demonstração só em arquivo aberto no computador.** O nome do endereço não libera mais nada.
 - **Loja que cai na hora de enviar (503 com motivo):** a tela avisa, a sacola fica, nada é reenviado sozinho e o checkout volta com as taxas novas.
 - **Desde 25/12 à noite:** a demonstração exige `file:` (qualquer outro protocolo precisa do servidor) e o 503 leva `codigo: 'LOJA_FORA'`; a página decide pelo código, não pelo texto.
-- **Testes:** 69 de 69, em PostgreSQL 16 local. Estes três últimos pontos **não estão publicados**. Continuam não publicados: pedido único, pagamentos e migrações.
+- **Testes:** 69 de 69, em PostgreSQL 16 local. Os três pontos acima foram **publicados em 25/12 às 21h19**, com o sim do Paulo ("publique todos os sites"): `bd2036b` na `main`, deploy `72bebb20`, sem migração. Volta: `714e76c0` (`7fabba4`). Conferidos no computador e em 500 px, com a queda simulada na página e nenhum pedido criado. A `main` nova já está junta aqui. Continuam não publicados: pedido único, pagamentos e migrações.
 
 ## ACAI-M02 (24/12/2026, 17h40): loja fora do ar não vende com taxa de exemplo
 Resposta à revisão das 17h sobre `5febd74`. Os dois pontos se confirmaram no código, também no que está publicado. Corrigido só na branch, sem migração.
