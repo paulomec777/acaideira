@@ -9,7 +9,7 @@
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ---------- 1. Configuração da loja vinda do banco ----------
-  const HOSPEDADO = /^https?:$/.test(location.protocol) && !/claude|anthropic/.test(location.hostname);
+  const HOSPEDADO = location.protocol !== 'file:'; // demonstração só com o arquivo aberto no computador; qualquer outro endereço precisa do servidor
   let loja = HOSPEDADO ? 'carregando' : 'demo', tLoja = null; // carregando | erro | ok | demo
   const numero = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
   const configBoa = c => !!c && numero(c.pedidoMinimo) && typeof c.aberto === 'boolean' && Array.isArray(c.esgotados) && Array.isArray(c.bairros) && c.bairros.every(b => b && b.n && numero(b.t));
@@ -71,7 +71,7 @@
   }
   confirmar = async function () {
     if (loja === 'demo') return _confirmar();
-    if (!API) return avisoLoja();
+    if (!API || loja !== 'ok') return avisoLoja();
     salvaCampos();
     const err = $id('f-err'), tel = (ck.tel || '').replace(/\D/g, '');
     const falta = [!ck.nome && 'seu nome', tel.length < 10 && 'um WhatsApp válido com DDD', ck.modo === 'entrega' && !ck.bairro && 'o bairro', ck.modo === 'entrega' && !ck.rua && 'rua e número'].filter(Boolean);
@@ -86,6 +86,8 @@
         itens: sacola.map(i => ({ qtd: i.qtd, nome: i.nome, det: i.det, ref: i.ref })) }) });
       j = await r.json();
     } catch (e) { j = { erro: 'Sem conexão. Tente de novo.' }; }
+    // A loja parou de responder no meio da compra (o servidor diz com o código LOJA_FORA): a sacola fica e a tela volta quando as taxas carregarem.
+    if (r && r.status === 503 && j.codigo === 'LOJA_FORA') { loja = 'erro'; avisoLoja(); clearTimeout(tLoja); tLoja = setTimeout(buscaLoja, 15000); return; }
     if (!r || !r.ok) { err.textContent = j.erro || 'Não foi possível enviar.'; err.style.display = 'block'; err.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (btn) { btn.disabled = false; btn.textContent = 'Enviar pedido'; } return; }
     try { const l = JSON.parse(localStorage.getItem('acaideira_meus') || '[]'); l.unshift({ t: j.token, c: j.codigo, d: Date.now() }); localStorage.setItem('acaideira_meus', JSON.stringify(l.slice(0, 10))); } catch (e) {}
     const resumoSacola = sacola.map(i => `${i.qtd}× ${i.nome}`).join(', ');
